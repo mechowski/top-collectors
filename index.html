@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Топ сборщиков</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#17202a;font-family:Inter,Arial,sans-serif}.container{max-width:1180px;margin:0 auto;padding:28px 20px 50px}.page-header{margin-bottom:24px}.page-header h1{margin:0 0 6px;font-size:32px}.page-header p{margin:0;color:#6b7280}.card{background:#fff;border:1px solid #e5e7eb;border-radius:18px;box-shadow:0 8px 28px rgba(17,24,39,.06)}.settings{padding:20px;margin-bottom:22px}.settings h2{margin:0 0 16px;font-size:20px}.form-grid{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end}.field label{display:block;margin-bottom:7px;font-size:13px;font-weight:700}input,select{width:100%;height:44px;border:1px solid #d1d5db;border-radius:10px;padding:0 12px;background:#fff;font-size:14px}button{height:44px;border:0;border-radius:10px;padding:0 18px;background:#111827;color:#fff;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.hint,.footer{color:#6b7280;font-size:12px;line-height:1.5}.hint{margin:10px 0 0}.footer{margin-top:12px}.error{display:none;margin-bottom:16px;padding:12px;border:1px solid #fecaca;border-radius:12px;background:#fef2f2;color:#991b1b}.statusbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:#6b7280;font-size:13px}.live{display:inline-flex;align-items:center;gap:7px}.dot{width:8px;height:8px;border-radius:50%;background:#16a34a}.leaderboard{overflow:hidden}.table-head,.row{display:grid;grid-template-columns:90px 1fr 140px 140px;align-items:center}.table-head{padding:13px 18px;background:#f8fafc;color:#6b7280;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.row{padding:16px 18px;border-top:1px solid #e5e7eb}.row.top1{background:linear-gradient(90deg,#fffaf0,#fff)}.rank{font-size:18px;font-weight:900}.name{font-weight:800}.count{font-size:20px;font-weight:900}.empty{padding:60px 20px;text-align:center;color:#6b7280}@media(max-width:760px){.container{padding:18px 12px 40px}.page-header h1{font-size:26px}.form-grid{grid-template-columns:1fr}.settings{padding:16px}.table-head,.row{grid-template-columns:52px 1fr 80px 80px}.table-head{padding:11px 12px}.row{padding:14px 12px}.count{font-size:18px}}
+  </style>
+</head>
+<body>
+<main class="container">
+<header class="page-header"><h1>Топ сборщиков</h1><p>Рейтинг рассчитывается автоматически из Google Таблицы</p></header>
+<section class="card settings"><h2>Подключение Google Таблицы</h2><div class="form-grid">
+<div class="field"><label for="sheetUrl">Ссылка на Google Таблицу</label><input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+<div class="field"><label for="nameCol">Столбец с фамилией</label><select id="nameCol" disabled><option>Сначала загрузите таблицу</option></select></div>
+<div class="field"><label for="statusCol">Столбец со статусом</label><select id="statusCol" disabled><option>Сначала загрузите таблицу</option></select></div>
+<button id="loadBtn" type="button">Загрузить</button></div>
+<p class="hint">После загрузки выберите столбец с фамилией и столбец со статусом. Сайт считает «Собран» и отдельно «Помолы».</p></section>
+<div id="error" class="error"></div><div class="statusbar"><div class="live"><span class="dot"></span><span id="updated">Ожидание подключения</span></div><div id="total"></div></div>
+<section class="card leaderboard"><div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div></div><div id="rows"><div class="empty">Подключите Google Таблицу, чтобы увидеть рейтинг.</div></div></section>
+<p class="footer">После подключения данные обновляются автоматически каждые 15 секунд.</p>
+</main>
+<script>
+const state={url:"",headers:[],rows:[],timer:null};const $=id=>document.getElementById(id);
+function err(m){const b=$("error");b.textContent=m;b.style.display="block"}function clearErr(){$("error").style.display="none"}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[c]))}
+function sheetUrl(url){const m=url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);if(!m)throw Error("Не удалось найти ID Google Таблицы в ссылке.");const gid=(url.match(/[?#&]gid=(\d+)/)||[])[1]||"0";return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&gid=${gid}`}
+function csv(t){const out=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const x=t[i],n=t[i+1];if(x==='"'&&q&&n==='"'){c+='"';i++;continue}if(x==='"'){q=!q;continue}if(x===','&&!q){r.push(c);c="";continue}if((x==='\n'||x==='\r')&&!q){if(x==='\r'&&n==='\n')i++;r.push(c);c="";if(r.some(v=>v.trim()))out.push(r);r=[];continue}c+=x}if(c!==''||r.length){r.push(c);if(r.some(v=>v.trim()))out.push(r)}return out}
+function cols(h){const o=h.map((v,i)=>`<option value="${i}">${esc(v||`Столбец ${i+1}`)}</option>`).join("");$("nameCol").innerHTML=o;$("statusCol").innerHTML=o;$("nameCol").disabled=false;$("statusCol").disabled=false;const ni=h.findIndex(v=>/фам|сборщик|name|surname/i.test(v));const si=h.findIndex(v=>/статус|status/i.test(v));if(ni>=0)$("nameCol").value=ni;if(si>=0)$("statusCol").value=si}
+function data(){const ni=Number($("nameCol").value),si=Number($("statusCol").value),m=new Map();for(const r of state.rows){const n=(r[ni]||"").trim(),s=(r[si]||"").trim().toLowerCase();if(!n)continue;if(!m.has(n))m.set(n,{c:0,p:0});if(s==='собран')m.get(n).c++;if(s==='помоло'||s==='помол')m.get(n).p++}return [...m.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.c-a.c||b.p-a.p||a.name.localeCompare(b.name,'ru'))}
+function render(){const d=data();$("total").textContent=`Сборщиков: ${d.length}`;if(!d.length){$("rows").innerHTML='<div class="empty">Нет данных для отображения.</div>';return}$("rows").innerHTML=d.map((x,i)=>`<div class="row ${i===0?'top1':''}"><div class="rank">${i===0?'🥇 ':i===1?'🥈 ':i===2?'🥉 ':''}${i+1}</div><div class="name">${esc(x.name)}</div><div class="count">${x.c}</div><div class="count">${x.p}</div></div>`).join('')}
+async function load(silent=false){clearErr();if(!state.url)return;try{const res=await fetch(sheetUrl(state.url),{cache:'no-store'});if(!res.ok)throw Error('Google Таблица недоступна. Проверьте доступ для просмотра по ссылке.');const text=await res.text();if(text.trim().startsWith('<!DOCTYPE')||text.includes('Sign in'))throw Error('Таблица закрыта. Откройте доступ «Все, у кого есть ссылка — читатель».');const d=csv(text);if(d.length<2)throw Error('В таблице не найдено данных.');state.headers=d[0];state.rows=d.slice(1);if(!silent)cols(state.headers);render();$("updated").textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU')}catch(e){$("updated").textContent='Ошибка обновления';if(!silent)err(e.message||'Ошибка загрузки данных.')}}
+async function connect(){const u=$("sheetUrl").value.trim();if(!u){err('Вставьте ссылку на Google Таблицу.');return}$("loadBtn").disabled=true;$("loadBtn").textContent='Загрузка…';state.url=u;await load(false);if(state.timer)clearInterval(state.timer);state.timer=setInterval(()=>load(true),15000);$("loadBtn").disabled=false;$("loadBtn").textContent='Загрузить'}
+$("loadBtn").addEventListener('click',connect);$("nameCol").addEventListener('change',render);$("statusCol").addEventListener('change',render);
+</script>
+</body></html>
