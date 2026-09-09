@@ -1,5 +1,5 @@
 const FBS_TYPES=new Set(['озон фбс','вб фбс','яндекс фбс']);
-const fbsPeriods={today:{rows:'fbsRowsToday',updated:'fbsUpdatedToday',total:'fbsTotalToday',dot:'fbsDotToday',text:'fbsPeriodToday'},week:{rows:'fbsRowsWeek',updated:'fbsUpdatedWeek',total:'fbsTotalWeek',dot:'fbsDotWeek',text:'fbsPeriodWeek'},month:{rows:'fbsRowsMonth',updated:'fbsRowsMonth',total:'fbsTotalMonth',dot:'fbsDotMonth',text:'fbsPeriodMonth'}};
+const fbsPeriods={today:{rows:'fbsRowsToday',updated:'fbsUpdatedToday',total:'fbsTotalToday',dot:'fbsDotToday',text:'fbsPeriodToday'},week:{rows:'fbsRowsWeek',updated:'fbsUpdatedWeek',total:'fbsTotalWeek',dot:'fbsDotWeek',text:'fbsPeriodWeek'},month:{rows:'fbsRowsMonth',updated:'fbsUpdatedMonth',total:'fbsTotalMonth',dot:'fbsDotMonth',text:'fbsPeriodMonth'}};
 function isFbsType(value){return FBS_TYPES.has(norm(value));}
 function fbsByDates(sheetRows,nameIndex,qtyIndex){const out=[];let current=null;for(const r of sheetRows){const marker=r.map(parseDateMarker).find(Boolean);if(marker){current=marker;continue;}if(!current||!isFbsType(r[0]))continue;const name=String(r[nameIndex]??'').trim(),qty=parseQty(r[qtyIndex]);if(name&&qty>0)out.push({date:new Date(current),name,qty});}return out;}
 function wholesaleByDatesWithoutFbs(sheetRows,nameIndex,qtyIndex){const out=[];let current=null;for(const r of sheetRows){const marker=r.map(parseDateMarker).find(Boolean);if(marker){current=marker;continue;}if(!current||isFbsType(r[0]))continue;const name=String(r[nameIndex]??'').trim();if(!name||norm(name)==='фио')continue;const qty=parseQty(r[qtyIndex]);if(qty>0)out.push({date:new Date(current),name,qty});}return out;}
@@ -10,4 +10,4 @@ async function loadFbs(){if(!state.config.wholesaleSheetUrl)return;const sheet=a
 wholesaleByDates=wholesaleByDatesWithoutFbs;
 async function refreshFbsAfterMainLoad(){try{await loadFbs();}catch(e){for(const type of Object.keys(fbsPeriods)){setFbsDot(type,true);$(fbsPeriods[type].updated).textContent='Ошибка чтения';}}}
 const fbsInitialTimer=setInterval(()=>{if(!state.busy){clearInterval(fbsInitialTimer);refreshFbsAfterMainLoad();}},100);
-const fbsRefreshTimer=setInterval(()=>{if(!state.busy)refreshFbsAfterMainLoad();},1000);
+const fbsRefreshTimer=setInterval(()=>{if(!state.busy)refreshFbsAfterMainLoad();},(Number(state.config.refreshSec)||15)*1000);
