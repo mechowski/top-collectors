@@ -21,3 +21,6 @@ loadAll=fbsLoadAll;
 ensureFbsConfigUi();
 if(!state.config.wholesaleSheetUrl&&state.config.sheetUrl)state.config.wholesaleSheetUrl=state.config.sheetUrl;
 loadFbs().catch(()=>{});
+
+const fbsOriginalCalc=calc;
+calc=function(sheets){return fbsOriginalCalc(sheets).filter(x=>{const n=String(x.name||'').trim();return n!=='-'&&n!=='**ФИО Сборщика'&&norm(n)!=='**фио сборщика';});};
