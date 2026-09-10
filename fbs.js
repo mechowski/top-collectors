@@ -22,5 +22,11 @@ loadAll=fbsLoadAll;
 ensureFbsConfigUi();
 if(!state.config.wholesaleSheetUrl&&state.config.sheetUrl)state.config.wholesaleSheetUrl=state.config.sheetUrl;
 
+// app.js starts its timer before this file is loaded, so its interval keeps the old loadAll reference.
+// Replace that interval with a dynamic callback and trigger the FBS load once after initialization.
+if(state.timer)clearInterval(state.timer);
+state.timer=setInterval(()=>loadAll(),(Number(state.config.refreshSec)||15)*1000);
+setTimeout(()=>loadFbs().catch(()=>{}),0);
+
 const fbsOriginalCalc=calc;
 calc=function(sheets){return fbsOriginalCalc(sheets).filter(x=>!isGarbageCollectorName(x.name));};
