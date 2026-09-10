@@ -42,17 +42,12 @@ function parseCsv(text) {
     }
 
     if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && next === '\n') {
-        i += 1;
-      }
+      if (char === '\r' && next === '\n') i += 1;
 
       row.push(cell);
       cell = '';
 
-      if (row.some(value => value.trim())) {
-        rows.push(row);
-      }
-
+      if (row.some(value => value.trim())) rows.push(row);
       row = [];
       continue;
     }
@@ -62,9 +57,7 @@ function parseCsv(text) {
 
   if (cell !== '' || row.length) {
     row.push(cell);
-    if (row.some(value => value.trim())) {
-      rows.push(row);
-    }
+    if (row.some(value => value.trim())) rows.push(row);
   }
 
   return rows;
@@ -79,7 +72,6 @@ async function fetchCsv(url, sheet) {
       cache: 'no-store',
       signal: controller.signal
     });
-
     const text = await response.text();
 
     if (
@@ -121,9 +113,7 @@ function readSheetCache(url, sheet) {
   if (!url) return null;
 
   const cached = readStorageJson(sheetCacheKey(url, sheet));
-  if (!cached || !cached.data || !Array.isArray(cached.data.rows)) {
-    return null;
-  }
+  if (!cached || !cached.data || !Array.isArray(cached.data.rows)) return null;
 
   return {
     data: cached.data,
@@ -144,14 +134,17 @@ function writeSheetCache(url, sheet, data) {
 function clearSheetCache(url) {
   if (!url) return;
 
-  const prefix = `${SHEET_CACHE_PREFIX}${sheetId(url)}:`;
+  let prefix;
+  try {
+    prefix = `${SHEET_CACHE_PREFIX}${sheetId(url)}:`;
+  } catch {
+    return;
+  }
 
   try {
     for (let i = localStorage.length - 1; i >= 0; i -= 1) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(prefix)) {
-        localStorage.removeItem(key);
-      }
+      if (key && key.startsWith(prefix)) localStorage.removeItem(key);
     }
   } catch {
     // localStorage can be unavailable or restricted by the browser.
@@ -163,8 +156,9 @@ async function fetchSheet(name, { force = false } = {}) {
   if (!url) throw new Error('empty-url');
 
   const cached = readSheetCache(url, name);
+  const isToday = name === sheetName(new Date());
 
-  if (!force && cached?.fresh) {
+  if (!force && !isToday && cached?.fresh) {
     return cached.data;
   }
 
@@ -172,9 +166,7 @@ async function fetchSheet(name, { force = false } = {}) {
     const text = await fetchCsv(url, name);
     const data = parseCsv(text);
 
-    if (!data.length) {
-      throw new Error('empty');
-    }
+    if (!data.length) throw new Error('empty');
 
     const result = {
       headers: data[0],
@@ -184,9 +176,7 @@ async function fetchSheet(name, { force = false } = {}) {
     writeSheetCache(url, name, result);
     return result;
   } catch (error) {
-    if (cached?.data) {
-      return cached.data;
-    }
+    if (cached?.data) return cached.data;
     throw error;
   }
 }
@@ -199,9 +189,7 @@ function readWholesaleCache(url) {
   if (!url) return null;
 
   const cached = readStorageJson(wholesaleCacheKey(url));
-  if (!cached || !cached.data || !Array.isArray(cached.data.rows)) {
-    return null;
-  }
+  if (!cached || !cached.data || !Array.isArray(cached.data.rows)) return null;
 
   return {
     data: cached.data,
@@ -215,24 +203,17 @@ async function fetchWholesaleSheet({ force = false } = {}) {
 
   const cached = readWholesaleCache(url);
 
-  if (!force && cached?.fresh) {
-    return cached.data;
-  }
+  if (!force && cached?.fresh) return cached.data;
 
   try {
     const rows = parseCsv(await fetchCsv(url, 'Путевой лист'));
-
-    if (!rows.length) {
-      throw new Error('empty');
-    }
+    if (!rows.length) throw new Error('empty');
 
     const headerIndex = rows.findIndex(row => {
       const normalized = row.map(norm);
       return (
         normalized.some(value => value === 'фио' || /\bфио\b/.test(value)) &&
-        normalized.some(value =>
-          /кол-?во\s*шт.*в\s*заказе|количество.*шт.*заказе/i.test(value)
-        )
+        normalized.some(value => /кол-?во\s*шт.*в\s*заказе|количество.*шт.*заказе/i.test(value))
       );
     });
 
@@ -249,9 +230,7 @@ async function fetchWholesaleSheet({ force = false } = {}) {
 
     return result;
   } catch (error) {
-    if (cached?.data) {
-      return cached.data;
-    }
+    if (cached?.data) return cached.data;
     throw error;
   }
 }
