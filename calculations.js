@@ -180,6 +180,30 @@ function calcMain(sheets, config) {
     );
 }
 
+function calcMainTotals(sheets, config) {
+  const nameIndex = Number(config.nameCol);
+  const statusIndex = Number(config.statusCol);
+  const grindIndex = Number(config.grindCol);
+  let assembled = 0;
+  let grinds = 0;
+
+  for (const sheet of sheets) {
+    for (const row of sheet.rows) {
+      const name = (row[nameIndex] || '').trim();
+      if (!name) continue;
+
+      if (norm(row[statusIndex]) === 'собран') assembled += 1;
+      if (String(row[grindIndex] ?? '').trim() !== '') grinds += 1;
+    }
+  }
+
+  return {
+    assembled,
+    grinds,
+    score: assembled + grinds * 2
+  };
+}
+
 function isGarbageCollectorName(value) {
   const normalized = norm(value).replace(/\s+/g, '');
   return new Set([
