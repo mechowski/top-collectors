@@ -9,124 +9,44 @@
 <body>
 <main class="container">
   <header class="page-header">
-    <div>
-      <h1>Топ сборщиков</h1>
-      <p>Рейтинг сборщиков заказов из Google Таблицы</p>
-    </div>
+    <div><h1>Топ сборщиков</h1><p>Рейтинг сборщиков заказов из Google Таблицы</p></div>
     <button class="admin-btn" id="adminOpen">Админ-панель</button>
   </header>
 
   <div id="error" class="error"></div>
 
+  <h2 class="section-title">Общая статистика сборки</h2>
+  <section class="overall-stats">
+    <div class="overall-card" id="overallToday"><div class="overall-period-title">За день</div><div class="overall-number">—</div><div class="overall-label">собрано заказов</div><div class="overall-details">Ожидание данных</div></div>
+    <div class="overall-card" id="overallWeek"><div class="overall-period-title">За неделю</div><div class="overall-number">—</div><div class="overall-label">собрано заказов</div><div class="overall-details">Ожидание данных</div></div>
+    <div class="overall-card" id="overallMonth"><div class="overall-period-title">За месяц</div><div class="overall-number">—</div><div class="overall-label">собрано заказов</div><div class="overall-details">Ожидание данных</div></div>
+  </section>
+
   <h2 class="section-title">Сборка заказов</h2>
   <section class="boards">
-    <div class="board">
-      <h2 class="board-title">Сегодня</h2>
-      <p class="board-period" id="periodToday"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="dotToday"></span><span id="updatedToday">Ожидание</span></div><span id="totalToday"></span></div>
-      <div class="leaderboard">
-        <div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div>
-        <div id="rowsToday"><div class="empty">Подключите таблицу в админ-панели.</div></div>
-      </div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Эта неделя</h2>
-      <p class="board-period" id="periodWeek"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="dotWeek"></span><span id="updatedWeek">Ожидание</span></div><span id="totalWeek"></span></div>
-      <div class="leaderboard">
-        <div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div>
-        <div id="rowsWeek"><div class="empty">Подключите таблицу в админ-панели.</div></div>
-      </div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Этот месяц</h2>
-      <p class="board-period" id="periodMonth"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="dotMonth"></span><span id="updatedMonth">Ожидание</span></div><span id="totalMonth"></span></div>
-      <div class="leaderboard">
-        <div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div>
-        <div id="rowsMonth"><div class="empty">Подключите таблицу в админ-панели.</div></div>
-      </div>
-    </div>
+    <div class="board"><h2 class="board-title">Сегодня</h2><p class="board-period" id="periodToday"></p><div class="statusbar"><div class="live"><span class="dot" id="dotToday"></span><span id="updatedToday">Ожидание</span></div><span id="totalToday"></span></div><div class="leaderboard"><div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div><div id="rowsToday"><div class="empty">Подключите таблицу в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Эта неделя</h2><p class="board-period" id="periodWeek"></p><div class="statusbar"><div class="live"><span class="dot" id="dotWeek"></span><span id="updatedWeek">Ожидание</span></div><span id="totalWeek"></span></div><div class="leaderboard"><div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div><div id="rowsWeek"><div class="empty">Подключите таблицу в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Этот месяц</h2><p class="board-period" id="periodMonth"></p><div class="statusbar"><div class="live"><span class="dot" id="dotMonth"></span><span id="updatedMonth">Ожидание</span></div><span id="totalMonth"></span></div><div class="leaderboard"><div class="table-head"><div>Место</div><div>Сборщик</div><div>Собран</div><div>Помолы</div><div>Баллы</div></div><div id="rowsMonth"><div class="empty">Подключите таблицу в админ-панели.</div></div></div></div>
   </section>
 
   <h2 class="section-title">Сборка опта</h2>
   <section class="boards">
-    <div class="board">
-      <h2 class="board-title">Сегодня</h2><p class="board-period" id="wholesalePeriodToday"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotToday"></span><span id="wholesaleUpdatedToday">Ожидание</span></div><span id="wholesaleTotalToday"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsToday"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Эта неделя</h2><p class="board-period" id="wholesalePeriodWeek"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotWeek"></span><span id="wholesaleUpdatedWeek">Ожидание</span></div><span id="wholesaleTotalWeek"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsWeek"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Этот месяц</h2><p class="board-period" id="wholesalePeriodMonth"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotMonth"></span><span id="wholesaleUpdatedMonth">Ожидание</span></div><span id="wholesaleTotalMonth"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsMonth"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
+    <div class="board"><h2 class="board-title">Сегодня</h2><p class="board-period" id="wholesalePeriodToday"></p><div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotToday"></span><span id="wholesaleUpdatedToday">Ожидание</span></div><span id="wholesaleTotalToday"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsToday"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Эта неделя</h2><p class="board-period" id="wholesalePeriodWeek"></p><div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotWeek"></span><span id="wholesaleUpdatedWeek">Ожидание</span></div><span id="wholesaleTotalWeek"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsWeek"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Этот месяц</h2><p class="board-period" id="wholesalePeriodMonth"></p><div class="statusbar"><div class="live"><span class="dot" id="wholesaleDotMonth"></span><span id="wholesaleUpdatedMonth">Ожидание</span></div><span id="wholesaleTotalMonth"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="wholesaleRowsMonth"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
   </section>
 
   <h2 class="section-title">Сборка ФБС</h2>
   <section class="boards">
-    <div class="board">
-      <h2 class="board-title">Сегодня</h2><p class="board-period" id="fbsPeriodToday"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="fbsDotToday"></span><span id="fbsUpdatedToday">Ожидание</span></div><span id="fbsTotalToday"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsToday"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Эта неделя</h2><p class="board-period" id="fbsPeriodWeek"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="fbsDotWeek"></span><span id="fbsUpdatedWeek">Ожидание</span></div><span id="fbsTotalWeek"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsWeek"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
-    <div class="board">
-      <h2 class="board-title">Этот месяц</h2><p class="board-period" id="fbsPeriodMonth"></p>
-      <div class="statusbar"><div class="live"><span class="dot" id="fbsDotMonth"></span><span id="fbsUpdatedMonth">Ожидание</span></div><span id="fbsTotalMonth"></span></div>
-      <div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsMonth"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div>
-    </div>
+    <div class="board"><h2 class="board-title">Сегодня</h2><p class="board-period" id="fbsPeriodToday"></p><div class="statusbar"><div class="live"><span class="dot" id="fbsDotToday"></span><span id="fbsUpdatedToday">Ожидание</span></div><span id="fbsTotalToday"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsToday"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Эта неделя</h2><p class="board-period" id="fbsPeriodWeek"></p><div class="statusbar"><div class="live"><span class="dot" id="fbsDotWeek"></span><span id="fbsUpdatedWeek">Ожидание</span></div><span id="fbsTotalWeek"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsWeek"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
+    <div class="board"><h2 class="board-title">Этот месяц</h2><p class="board-period" id="fbsPeriodMonth"></p><div class="statusbar"><div class="live"><span class="dot" id="fbsDotMonth"></span><span id="fbsUpdatedMonth">Ожидание</span></div><span id="fbsTotalMonth"></span></div><div class="leaderboard"><div class="wholesale-table-head"><div>Место</div><div>ФИО</div><div>Кол-во шт.</div></div><div id="fbsRowsMonth"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
   </section>
 
   <p class="footer">Все рейтинги обновляются автоматически.</p>
 </main>
 
-<div class="modal" id="adminModal">
-  <div class="modal-card">
-    <div class="modal-header"><h2>Админ-панель</h2><button class="close" id="adminClose">×</button></div>
-
-    <div class="login-view active" id="loginView">
-      <p class="hint">Введите пароль администратора для изменения подключения и столбцов.</p>
-      <div class="login-error" id="loginError">Неверный пароль.</div>
-      <div class="field"><label for="adminPassword">Пароль</label><input id="adminPassword" type="password" autocomplete="current-password"></div>
-      <div class="admin-actions"><button id="loginBtn">Войти</button></div>
-    </div>
-
-    <div class="settings-view" id="settingsView">
-      <div class="admin-section" style="border-top:0;padding-top:0;margin-top:0">
-        <h3>Сборка заказов</h3>
-        <p>Основной рейтинг из листов с датами в формате дд.мм.гггг.</p>
-        <div class="field"><label for="sheetUrl">Google Таблица</label><input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Таблица должна быть доступна для чтения по ссылке. Листы с данными называются в формате <b>дд.мм.гггг</b>.</div></div>
-        <div class="grid2"><div class="field"><label for="nameCol">ФИО Сборщика</label><select id="nameCol"></select></div><div class="field"><label for="statusCol">Статус</label><select id="statusCol"></select></div></div>
-        <div class="grid2"><div class="field"><label for="grindCol">Помол</label><select id="grindCol"></select></div><div class="field"><label for="refreshSec">Интервал обновления</label><select id="refreshSec"><option value="15">15 секунд</option><option value="10">10 секунд</option><option value="30">30 секунд</option><option value="60">60 секунд</option></select></div></div>
-      </div>
-
-      <div class="admin-section">
-        <h3>Сборка опта</h3>
-        <p>Данные берутся из листа <b>«Путевой лист»</b>. Новым днём считается строка с датой формата <b>дд.мм.гггг</b>.</p>
-        <div class="field"><label for="wholesaleSheetUrl">Google Таблица</label><input id="wholesaleSheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Можно указать ту же таблицу. Используется только лист <b>Путевой лист</b>.</div></div>
-        <div class="grid2"><div class="field"><label for="wholesaleNameCol">ФИО</label><select id="wholesaleNameCol"></select></div><div class="field"><label for="wholesaleQtyCol">Кол-во шт. в заказе</label><select id="wholesaleQtyCol"></select></div></div>
-        <button class="secondary" id="wholesaleTestBtn">Проверить «Путевой лист»</button>
-      </div>
-
-      <div class="source-note" id="configInfo">Настройки ещё не сохранены.</div>
-      <div class="admin-actions"><button class="secondary" id="logoutBtn">Выйти</button><button class="secondary" id="testBtn">Проверить таблицу</button><button id="saveBtn">Сохранить</button></div>
-    </div>
-  </div>
-</div>
-
-<script src="calculations.js"></script>
-<script src="sheets.js"></script>
-<script src="cache.js"></script>
-<script src="app.js"></script>
+<div class="modal" id="adminModal"><div class="modal-card"><div class="modal-header"><h2>Админ-панель</h2><button class="close" id="adminClose">×</button></div><div class="login-view active" id="loginView"><p class="hint">Введите пароль администратора для изменения подключения и столбцов.</p><div class="login-error" id="loginError">Неверный пароль.</div><div class="field"><label for="adminPassword">Пароль</label><input id="adminPassword" type="password" autocomplete="current-password"></div><div class="admin-actions"><button id="loginBtn">Войти</button></div></div><div class="settings-view" id="settingsView"><div class="admin-section" style="border-top:0;padding-top:0;margin-top:0"><h3>Сборка заказов</h3><p>Основной рейтинг из листов с датами в формате дд.мм.гггг.</p><div class="field"><label for="sheetUrl">Google Таблица</label><input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Таблица должна быть доступна для чтения по ссылке. Листы с данными называются в формате <b>дд.мм.гггг</b>.</div></div><div class="grid2"><div class="field"><label for="nameCol">ФИО Сборщика</label><select id="nameCol"></select></div><div class="field"><label for="statusCol">Статус</label><select id="statusCol"></select></div></div><div class="grid2"><div class="field"><label for="grindCol">Помол</label><select id="grindCol"></select></div><div class="field"><label for="refreshSec">Интервал обновления</label><select id="refreshSec"><option value="15">15 секунд</option><option value="10">10 секунд</option><option value="30">30 секунд</option><option value="60">60 секунд</option></select></div></div></div><div class="admin-section"><h3>Сборка опта</h3><p>Данные берутся из листа <b>«Путевой лист»</b>. Новым днём считается строка с датой формата <b>дд.мм.гггг</b>.</p><div class="field"><label for="wholesaleSheetUrl">Google Таблица</label><input id="wholesaleSheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Можно указать ту же таблицу. Используется только лист <b>Путевой лист</b>.</div></div><div class="grid2"><div class="field"><label for="wholesaleNameCol">ФИО</label><select id="wholesaleNameCol"></select></div><div class="field"><label for="wholesaleQtyCol">Кол-во шт. в заказе</label><select id="wholesaleQtyCol"></select></div></div><button class="secondary" id="wholesaleTestBtn">Проверить «Путевой лист»</button></div><div class="source-note" id="configInfo">Настройки ещё не сохранены.</div><div class="admin-actions"><button class="secondary" id="logoutBtn">Выйти</button><button class="secondary" id="testBtn">Проверить таблицу</button><button id="saveBtn">Сохранить</button></div></div></div></div>
+<script src="calculations.js"></script><script src="sheets.js"></script><script src="cache.js"></script><script src="app.js"></script>
 </body>
 </html>
