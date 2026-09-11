@@ -26,49 +26,25 @@ const state = {
 const $ = id => document.getElementById(id);
 
 const periods = {
-  today: {
-    rows: 'rowsToday', updated: 'updatedToday', total: 'totalToday', dot: 'dotToday', text: 'periodToday'
-  },
-  week: {
-    rows: 'rowsWeek', updated: 'updatedWeek', total: 'totalWeek', dot: 'dotWeek', text: 'periodWeek'
-  },
-  month: {
-    rows: 'rowsMonth', updated: 'updatedMonth', total: 'totalMonth', dot: 'dotMonth', text: 'periodMonth'
-  }
+  today: { rows: 'rowsToday', updated: 'updatedToday', total: 'totalToday', dot: 'dotToday', text: 'periodToday' },
+  week: { rows: 'rowsWeek', updated: 'updatedWeek', total: 'totalWeek', dot: 'dotWeek', text: 'periodWeek' },
+  month: { rows: 'rowsMonth', updated: 'updatedMonth', total: 'totalMonth', dot: 'dotMonth', text: 'periodMonth' }
 };
 
 const wholesalePeriods = {
-  today: {
-    rows: 'wholesaleRowsToday', updated: 'wholesaleUpdatedToday', total: 'wholesaleTotalToday', dot: 'wholesaleDotToday', text: 'wholesalePeriodToday'
-  },
-  week: {
-    rows: 'wholesaleRowsWeek', updated: 'wholesaleUpdatedWeek', total: 'wholesaleTotalWeek', dot: 'wholesaleDotWeek', text: 'wholesalePeriodWeek'
-  },
-  month: {
-    rows: 'wholesaleRowsMonth', updated: 'wholesaleUpdatedMonth', total: 'wholesaleTotalMonth', dot: 'wholesaleDotMonth', text: 'wholesalePeriodMonth'
-  }
+  today: { rows: 'wholesaleRowsToday', updated: 'wholesaleUpdatedToday', total: 'wholesaleTotalToday', dot: 'wholesaleDotToday', text: 'wholesalePeriodToday' },
+  week: { rows: 'wholesaleRowsWeek', updated: 'wholesaleUpdatedWeek', total: 'wholesaleTotalWeek', dot: 'wholesaleDotWeek', text: 'wholesalePeriodWeek' },
+  month: { rows: 'wholesaleRowsMonth', updated: 'wholesaleUpdatedMonth', total: 'wholesaleTotalMonth', dot: 'wholesaleDotMonth', text: 'wholesalePeriodMonth' }
 };
 
 const fbsPeriods = {
-  today: {
-    rows: 'fbsRowsToday', updated: 'fbsUpdatedToday', total: 'fbsTotalToday', dot: 'fbsDotToday', text: 'fbsPeriodToday'
-  },
-  week: {
-    rows: 'fbsRowsWeek', updated: 'fbsUpdatedWeek', total: 'fbsTotalWeek', dot: 'fbsDotWeek', text: 'fbsPeriodWeek'
-  },
-  month: {
-    rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'fbsDotMonth', text: 'fbsPeriodMonth'
-  }
+  today: { rows: 'fbsRowsToday', updated: 'fbsUpdatedToday', total: 'fbsTotalToday', dot: 'fbsDotToday', text: 'fbsPeriodToday' },
+  week: { rows: 'fbsRowsWeek', updated: 'fbsUpdatedWeek', total: 'fbsTotalWeek', dot: 'fbsDotWeek', text: 'fbsPeriodWeek' },
+  month: { rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'fbsDotMonth', text: 'fbsPeriodMonth' }
 };
 
 function esc(value) {
-  return String(value ?? '').replace(/[&<>\"']/g, char => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#039;'
-  }[char]));
+  return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' }[char]));
 }
 
 function norm(value) {
@@ -83,10 +59,7 @@ function loadConfig() {
     state.config = { ...DEFAULT_CONFIG };
   }
 
-  if (!state.config.wholesaleSheetUrl && state.config.sheetUrl) {
-    state.config.wholesaleSheetUrl = state.config.sheetUrl;
-  }
-
+  if (!state.config.wholesaleSheetUrl && state.config.sheetUrl) state.config.wholesaleSheetUrl = state.config.sheetUrl;
   syncConfigInputs();
 }
 
@@ -94,7 +67,6 @@ function syncConfigInputs() {
   $('sheetUrl').value = state.config.sheetUrl;
   $('refreshSec').value = String(state.config.refreshSec || 15);
   $('wholesaleSheetUrl').value = state.config.wholesaleSheetUrl || state.config.sheetUrl || '';
-
   ensureFbsConfigUi();
   if (state.wholesaleHeaders.length) {
     populateWholesaleColumns(state.wholesaleHeaders);
@@ -117,36 +89,25 @@ function saveConfig() {
     fbsTypeCol: Number($('fbsTypeCol')?.value ?? 3)
   };
 
-  if (!state.config.wholesaleSheetUrl) {
-    state.config.wholesaleSheetUrl = state.config.sheetUrl;
-  }
-
+  if (!state.config.wholesaleSheetUrl) state.config.wholesaleSheetUrl = state.config.sheetUrl;
   state.wholesaleSheetCache = null;
   localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
 
-  if (previousConfig.sheetUrl !== state.config.sheetUrl || previousConfig.wholesaleSheetUrl !== state.config.wholesaleSheetUrl) {
-    clearDataCache();
-  }
-
+  if (previousConfig.sheetUrl !== state.config.sheetUrl || previousConfig.wholesaleSheetUrl !== state.config.wholesaleSheetUrl) clearDataCache();
   clearDashboardDataCache();
   startTimer();
   renderConfigInfo('Настройки сохранены.');
   loadAll();
 }
 
-function isAdmin() {
-  return sessionStorage.getItem(SESSION_KEY) === '1';
-}
+function isAdmin() { return sessionStorage.getItem(SESSION_KEY) === '1'; }
 
 function openAdmin() {
   $('adminModal').classList.add('open');
-  if (isAdmin()) showSettings();
-  else showLogin();
+  if (isAdmin()) showSettings(); else showLogin();
 }
 
-function closeAdmin() {
-  $('adminModal').classList.remove('open');
-}
+function closeAdmin() { $('adminModal').classList.remove('open'); }
 
 function showLogin() {
   $('loginView').classList.add('active');
@@ -159,25 +120,17 @@ function showSettings() {
   $('loginView').classList.remove('active');
   $('settingsView').classList.add('active');
   loadConfig();
-
   if (state.headers.length) populateColumns(state.headers);
   if (state.wholesaleHeaders.length) {
     populateWholesaleColumns(state.wholesaleHeaders);
     populateFbsConfig(state.wholesaleHeaders);
   }
-
   renderConfigInfo();
 }
 
 async function hash(text) {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(text)
-  );
-
-  return [...new Uint8Array(digest)]
-    .map(byte => byte.toString(16).padStart(2, '0'))
-    .join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function login() {
@@ -209,90 +162,47 @@ function logout() {
 
 function populateColumns(headers) {
   state.headers = headers;
-
   const buildOptions = (selected, patterns) => {
-    let index = selected !== ''
-      ? Number(selected)
-      : headers.findIndex(header => patterns.some(pattern => pattern.test(norm(header))));
-
+    let index = selected !== '' ? Number(selected) : headers.findIndex(header => patterns.some(pattern => pattern.test(norm(header))));
     if (index < 0) index = 0;
-
-    return headers.map((header, i) => `
-      <option value="${i}" ${i === index ? 'selected' : ''}>
-        ${esc(header || `Столбец ${i + 1}`)}
-      </option>
-    `).join('');
+    return headers.map((header, i) => `<option value="${i}" ${i === index ? 'selected' : ''}>${esc(header || `Столбец ${i + 1}`)}</option>`).join('');
   };
-
-  $('nameCol').innerHTML = buildOptions(state.config.nameCol, [
-    /фио.*сбор/i,
-    /сборщик/i,
-    /фам/i
-  ]);
+  $('nameCol').innerHTML = buildOptions(state.config.nameCol, [/фио.*сбор/i, /сборщик/i, /фам/i]);
   $('statusCol').innerHTML = buildOptions(state.config.statusCol, [/статус/i]);
   $('grindCol').innerHTML = buildOptions(state.config.grindCol, [/помол/i]);
 }
 
 function populateWholesaleColumns(headers) {
   state.wholesaleHeaders = headers;
-
   const buildOptions = (selected, patterns) => {
-    let index = selected !== ''
-      ? Number(selected)
-      : headers.findIndex(header => patterns.some(pattern => pattern.test(norm(header))));
-
+    let index = selected !== '' ? Number(selected) : headers.findIndex(header => patterns.some(pattern => pattern.test(norm(header))));
     if (index < 0) index = 0;
-
-    return headers.map((header, i) => `
-      <option value="${i}" ${i === index ? 'selected' : ''}>
-        ${esc(header || `Столбец ${i + 1}`)}
-      </option>
-    `).join('');
+    return headers.map((header, i) => `<option value="${i}" ${i === index ? 'selected' : ''}>${esc(header || `Столбец ${i + 1}`)}</option>`).join('');
   };
-
   $('wholesaleNameCol').innerHTML = buildOptions(state.config.wholesaleNameCol, [/^фио$/i, /фио/i]);
-  $('wholesaleQtyCol').innerHTML = buildOptions(state.config.wholesaleQtyCol, [
-    /кол-?во\s*шт.*в\s*заказе/i,
-    /количество.*шт.*заказе/i,
-    /кол-?во/i
-  ]);
+  $('wholesaleQtyCol').innerHTML = buildOptions(state.config.wholesaleQtyCol, [/кол-?во\s*шт.*в\s*заказе/i, /количество.*шт.*заказе/i, /кол-?во/i]);
 }
 
 function ensureFbsConfigUi() {
   const qtyField = $('wholesaleQtyCol')?.closest('.field');
   if (!qtyField || $('fbsTypeCol')) return;
-
   const wrapper = document.createElement('div');
   wrapper.className = 'field';
-  wrapper.innerHTML = `
-    <label for="fbsTypeCol">Тип сборки ФБС</label>
-    <select id="fbsTypeCol"></select>
-    <div class="hint">Столбец, где указано «ОЗОН ФБС», «ВБ ФБС» или «ЯНДЕКС ФБС».</div>
-  `;
-
+  wrapper.innerHTML = `<label for="fbsTypeCol">Тип сборки ФБС</label><select id="fbsTypeCol"></select><div class="hint">Столбец, где указано «ОЗОН ФБС», «ВБ ФБС» или «ЯНДЕКС ФБС».</div>`;
   qtyField.parentElement.appendChild(wrapper);
 }
 
 function populateFbsConfig(headers) {
   ensureFbsConfigUi();
-
   const select = $('fbsTypeCol');
   if (!select) return;
-
-  select.innerHTML = headers.map((header, i) => `
-    <option value="${i}">${esc(header || `Столбец ${i + 1}`)} (${String.fromCharCode(65 + i)})</option>
-  `).join('');
-
+  select.innerHTML = headers.map((header, i) => `<option value="${i}">${esc(header || `Столбец ${i + 1}`)} (${String.fromCharCode(65 + i)})</option>`).join('');
   const saved = Number(state.config.fbsTypeCol ?? 3);
-  select.value = Number.isInteger(saved) && saved >= 0 && saved < headers.length
-    ? String(saved)
-    : '3';
+  select.value = Number.isInteger(saved) && saved >= 0 && saved < headers.length ? String(saved) : '3';
 }
 
 function setLoading(sectionMap) {
-  for (const type of Object.keys(sectionMap)) {
-    $(sectionMap[type].updated).innerHTML = '<span class="spinner"></span> Обновление';
-  }
+  for (const type of Object.keys(sectionMap)) $(sectionMap[type].updated).innerHTML = '<span class="spinner"></span> Обновление';
 }
 
 function renderPeriodLabel(type) {
@@ -300,81 +210,59 @@ function renderPeriodLabel(type) {
   const section = periods[type];
   const first = datesForPeriod[0];
   const last = datesForPeriod[datesForPeriod.length - 1];
-
-  $(section.text).textContent = type === 'today'
-    ? `Лист: ${sheetName(first)}`
-    : `${sheetName(first)} — ${sheetName(last)}`;
+  $(section.text).textContent = type === 'today' ? `Лист: ${sheetName(first)}` : `${sheetName(first)} — ${sheetName(last)}`;
 }
 
 function renderQuantityPeriod(type, data, sectionMap, loadedText) {
   const section = sectionMap[type];
   const rows = $(section.rows);
   const items = Array.isArray(data) ? data : [];
-
   $(section.total).textContent = `${items.length} сборщ.`;
-
-  if (!items.length) {
-    rows.innerHTML = '<div class="empty">Нет данных</div>';
-  } else {
-    rows.innerHTML = items.map((item, index) => `
-      <div class="wholesale-row ${index === 0 ? 'top1' : ''}">
-        <div class="rank">${medal(index)}${index + 1}</div>
-        <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="qty">${formatQty(item.qty)}</div>
-      </div>
-    `).join('');
-  }
-
+  rows.innerHTML = items.length ? items.map((item, index) => `<div class="wholesale-row ${index === 0 ? 'top1' : ''}"><div class="rank">${medal(index)}${index + 1}</div><div class="name" title="${esc(item.name)}">${esc(item.name)}</div><div class="qty">${formatQty(item.qty)}</div></div>`).join('') : '<div class="empty">Нет данных</div>';
   $(section.updated).textContent = `${loadedText} · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
 
-function medal(index) {
-  return index === 0 ? '🥇 ' : index === 1 ? '🥈 ' : index === 2 ? '🥉 ' : '';
-}
+function medal(index) { return index === 0 ? '🥇 ' : index === 1 ? '🥈 ' : index === 2 ? '🥉 ' : ''; }
 
 function formatQty(value) {
-  return Number.isInteger(value)
-    ? value.toLocaleString('ru-RU')
-    : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  return Number.isInteger(value) ? value.toLocaleString('ru-RU') : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 }
 
 function renderMain(type, data, loaded) {
   const section = periods[type];
   const rows = $(section.rows);
   const items = Array.isArray(data) ? data : [];
-
   $(section.total).textContent = `${items.length} сборщ.`;
-
-  rows.innerHTML = items.length
-    ? items.map((item, index) => `
-      <div class="row ${index === 0 ? 'top1' : ''}">
-        <div class="rank">${medal(index)}${index + 1}</div>
-        <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="num">${item.assembled}</div>
-        <div class="num">${item.grinds}</div>
-        <div class="score">${item.score}</div>
-      </div>
-    `).join('')
-    : '<div class="empty">Нет данных</div>';
-
+  rows.innerHTML = items.length ? items.map((item, index) => `<div class="row ${index === 0 ? 'top1' : ''}"><div class="rank">${medal(index)}${index + 1}</div><div class="name" title="${esc(item.name)}">${esc(item.name)}</div><div class="num">${item.assembled}</div><div class="num">${item.grinds}</div><div class="score">${item.score}</div></div>`).join('') : '<div class="empty">Нет данных</div>';
   $(section.updated).textContent = `${loaded} лист. · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
 
-function setDot(sectionMap, type, error) {
-  $(sectionMap[type].dot).classList.toggle('error', error);
+function renderOverallStats(stats) {
+  const sections = { today: 'overallToday', week: 'overallWeek', month: 'overallMonth' };
+  for (const type of Object.keys(sections)) {
+    const data = stats?.[type] || { assembled: 0, grinds: 0, score: 0 };
+    const element = $(sections[type]);
+    if (!element) continue;
+    element.innerHTML = `
+      <div class="overall-period-title">${type === 'today' ? 'За день' : type === 'week' ? 'За неделю' : 'За месяц'}</div>
+      <div class="overall-number">${data.assembled.toLocaleString('ru-RU')}</div>
+      <div class="overall-label">собрано заказов</div>
+      <div class="overall-details">Помол: ${data.grinds.toLocaleString('ru-RU')} · Баллы: ${data.score.toLocaleString('ru-RU')}</div>
+    `;
+  }
 }
+
+function setDot(sectionMap, type, error) { $(sectionMap[type].dot).classList.toggle('error', error); }
 
 function renderCachedDashboard(cached) {
   if (!cached?.data) return false;
-
   const data = cached.data;
-
+  if (data.overall) renderOverallStats(data.overall);
   for (const type of Object.keys(periods)) {
     if (data.main?.[type]) renderMain(type, data.main[type].data, data.main[type].loaded);
     if (data.wholesale?.[type]) renderQuantityPeriod(type, data.wholesale[type].data, wholesalePeriods, data.wholesale[type].loaded ? 'Кэш' : 'Нет данных');
     if (data.fbs?.[type]) renderQuantityPeriod(type, data.fbs[type].data, fbsPeriods, data.fbs[type].loaded ? 'Кэш' : 'Нет данных');
   }
-
   const label = cacheAgeLabel(cached.savedAt);
   for (const sectionMap of [periods, wholesalePeriods, fbsPeriods]) {
     for (const type of Object.keys(sectionMap)) {
@@ -382,7 +270,6 @@ function renderCachedDashboard(cached) {
       if (element) element.textContent = `Сохранённые данные · ${label}`;
     }
   }
-
   return true;
 }
 
@@ -391,85 +278,51 @@ async function loadMainData() {
 
   const dateSets = {};
   const uniqueDates = new Map();
-
   for (const type of Object.keys(periods)) {
     dateSets[type] = periodDates(type);
-    for (const date of dateSets[type]) {
-      uniqueDates.set(sheetName(date), date);
-    }
+    for (const date of dateSets[type]) uniqueDates.set(sheetName(date), date);
   }
 
   const entries = [...uniqueDates.keys()];
   const sheets = await Promise.all(entries.map(async name => {
-    try {
-      return [name, await fetchSheet(name)];
-    } catch {
-      return [name, null];
-    }
+    try { return [name, await fetchSheet(name)]; } catch { return [name, null]; }
   }));
-
   const byName = new Map(sheets);
 
-  return Object.fromEntries(
-    Object.keys(periods).map(type => {
-      const available = dateSets[type]
-        .map(date => byName.get(sheetName(date)))
-        .filter(Boolean);
-
-      return [type, {
-        data: calcMain(available, state.config),
-        loaded: available.length
-      }];
-    })
-  );
+  return Object.fromEntries(Object.keys(periods).map(type => {
+    const available = dateSets[type].map(date => byName.get(sheetName(date))).filter(Boolean);
+    return [type, { data: calcMain(available, state.config), loaded: available.length }];
+  }));
 }
 
 async function loadWholesaleData() {
   if (!state.config.wholesaleSheetUrl) return null;
-
   const sheet = await fetchWholesaleSheet();
   state.wholesaleSheetCache = sheet;
   populateWholesaleColumns(sheet.headers);
   populateFbsConfig(sheet.headers);
 
-  const nameIndex = validColumn(state.config.wholesaleNameCol, sheet.headers) >= 0
-    ? Number(state.config.wholesaleNameCol)
-    : Number($('wholesaleNameCol').value);
-  const qtyIndex = validColumn(state.config.wholesaleQtyCol, sheet.headers) >= 0
-    ? Number(state.config.wholesaleQtyCol)
-    : Number($('wholesaleQtyCol').value);
-  const typeIndex = validColumn(state.config.fbsTypeCol, sheet.headers) >= 0
-    ? Number(state.config.fbsTypeCol)
-    : 3;
+  const nameIndex = validColumn(state.config.wholesaleNameCol, sheet.headers) >= 0 ? Number(state.config.wholesaleNameCol) : Number($('wholesaleNameCol').value);
+  const qtyIndex = validColumn(state.config.wholesaleQtyCol, sheet.headers) >= 0 ? Number(state.config.wholesaleQtyCol) : Number($('wholesaleQtyCol').value);
+  const typeIndex = validColumn(state.config.fbsTypeCol, sheet.headers) >= 0 ? Number(state.config.fbsTypeCol) : 3;
 
-  if (![nameIndex, qtyIndex, typeIndex].every(Number.isInteger)) {
-    throw new Error('Не удалось определить столбцы.');
-  }
+  if (![nameIndex, qtyIndex, typeIndex].every(Number.isInteger)) throw new Error('Не удалось определить столбцы.');
 
   const rows = rowsByDates(sheet.rows, nameIndex, qtyIndex, { typeIndex, fbs: false });
   const fbsRows = rowsByDates(sheet.rows, nameIndex, qtyIndex, { typeIndex, fbs: true });
-
   const wholesale = {};
   const fbs = {};
 
   for (const type of Object.keys(wholesalePeriods)) {
     const period = wholesalePeriod(type);
-    wholesale[type] = {
-      data: calcQuantity(rows, period.start, period.end),
-      loaded: rows.length > 0
-    };
-    fbs[type] = {
-      data: calcQuantity(fbsRows, period.start, period.end),
-      loaded: fbsRows.length > 0
-    };
+    wholesale[type] = { data: calcQuantity(rows, period.start, period.end), loaded: rows.length > 0 };
+    fbs[type] = { data: calcQuantity(fbsRows, period.start, period.end), loaded: fbsRows.length > 0 };
   }
-
   return { wholesale, fbs };
 }
 
 function renderPeriodsLabels() {
   for (const type of Object.keys(periods)) renderPeriodLabel(type);
-
   for (const type of Object.keys(wholesalePeriods)) {
     const period = wholesalePeriod(type);
     $(wholesalePeriods[type].text).textContent = `Путевой лист · ${sheetName(period.start)} — ${sheetName(period.end)}`;
@@ -480,27 +333,17 @@ function renderPeriodsLabels() {
 async function loadAll() {
   if (state.busy) return;
   state.busy = true;
-
   setLoading(periods);
   setLoading(wholesalePeriods);
   setLoading(fbsPeriods);
   renderPeriodsLabels();
 
-  const dashboard = {
-    main: {},
-    wholesale: {},
-    fbs: {}
-  };
+  const dashboard = { overall: null, main: {}, wholesale: {}, fbs: {} };
 
   try {
     if (state.config.sheetUrl) {
       const todaySheet = await fetchSheet(sheetName(new Date()));
-
-      if (
-        validColumn(state.config.nameCol, todaySheet.headers) < 0 ||
-        validColumn(state.config.statusCol, todaySheet.headers) < 0 ||
-        validColumn(state.config.grindCol, todaySheet.headers) < 0
-      ) {
+      if (validColumn(state.config.nameCol, todaySheet.headers) < 0 || validColumn(state.config.statusCol, todaySheet.headers) < 0 || validColumn(state.config.grindCol, todaySheet.headers) < 0) {
         populateColumns(todaySheet.headers);
         state.config.nameCol = $('nameCol').value;
         state.config.statusCol = $('statusCol').value;
@@ -508,12 +351,17 @@ async function loadAll() {
       }
 
       dashboard.main = await loadMainData();
-
+      dashboard.overall = {};
       for (const type of Object.keys(periods)) {
         const result = dashboard.main[type];
+        dashboard.overall[type] = calcMainTotals(
+          dateSetsForPeriod(type, dashboard.main),
+          state.config
+        );
         renderMain(type, result.data, result.loaded);
         setDot(periods, type, result.loaded === 0);
       }
+      renderOverallStats(dashboard.overall);
     }
   } catch {
     for (const type of Object.keys(periods)) {
@@ -527,33 +375,30 @@ async function loadAll() {
       const result = await loadWholesaleData();
       dashboard.wholesale = result.wholesale;
       dashboard.fbs = result.fbs;
-
       for (const type of Object.keys(wholesalePeriods)) {
         renderQuantityPeriod(type, result.wholesale[type].data, wholesalePeriods, result.wholesale[type].loaded ? '1 лист' : 'Нет данных');
         setDot(wholesalePeriods, type, !result.wholesale[type].loaded);
-
         renderQuantityPeriod(type, result.fbs[type].data, fbsPeriods, result.fbs[type].loaded ? '1 лист' : 'Нет данных');
         setDot(fbsPeriods, type, !result.fbs[type].loaded);
       }
     }
   } catch {
-    for (const sectionMap of [wholesalePeriods, fbsPeriods]) {
-      for (const type of Object.keys(sectionMap)) {
-        $(sectionMap[type].updated).textContent = 'Ошибка чтения';
-        setDot(sectionMap, type, true);
-      }
+    for (const sectionMap of [wholesalePeriods, fbsPeriods]) for (const type of Object.keys(sectionMap)) {
+      $(sectionMap[type].updated).textContent = 'Ошибка чтения';
+      setDot(sectionMap, type, true);
     }
   }
 
   const hasConfig = Boolean(state.config.sheetUrl || state.config.wholesaleSheetUrl);
   $('error').style.display = hasConfig ? 'none' : 'block';
   $('error').textContent = hasConfig ? '' : 'Подключите Google Таблицу в админ-панели.';
-
-  if (hasConfig && (dashboard.main && Object.keys(dashboard.main).length || dashboard.wholesale || dashboard.fbs)) {
-    saveDashboardData(dashboard);
-  }
-
+  if (hasConfig && (dashboard.main && Object.keys(dashboard.main).length || dashboard.wholesale || dashboard.fbs)) saveDashboardData(dashboard);
   state.busy = false;
+}
+
+function dateSetsForPeriod(type) {
+  const dateSets = periodDates(type);
+  return dateSets.map(date => window.__sheetDataByName?.get(sheetName(date))).filter(Boolean);
 }
 
 function startTimer() {
@@ -564,16 +409,10 @@ function startTimer() {
 async function testSheet() {
   const previous = state.config.sheetUrl;
   const url = $('sheetUrl').value.trim();
-
-  if (!url) {
-    renderConfigInfo('Введите ссылку на Google Таблицу.');
-    return;
-  }
-
+  if (!url) { renderConfigInfo('Введите ссылку на Google Таблицу.'); return; }
   state.config.sheetUrl = url;
   $('testBtn').disabled = true;
   $('testBtn').textContent = 'Проверка…';
-
   try {
     const data = await fetchSheet(sheetName(new Date()), { force: true });
     populateColumns(data.headers);
@@ -590,16 +429,10 @@ async function testSheet() {
 async function testWholesaleSheet() {
   const previous = state.config.wholesaleSheetUrl;
   const url = $('wholesaleSheetUrl').value.trim();
-
-  if (!url) {
-    renderConfigInfo('Введите ссылку на Google Таблицу для «Путевого листа».');
-    return;
-  }
-
+  if (!url) { renderConfigInfo('Введите ссылку на Google Таблицу для «Путевого листа».'); return; }
   state.config.wholesaleSheetUrl = url;
   $('wholesaleTestBtn').disabled = true;
   $('wholesaleTestBtn').textContent = 'Проверка…';
-
   try {
     const data = await fetchWholesaleSheet({ force: true });
     populateWholesaleColumns(data.headers);
@@ -617,39 +450,24 @@ async function testWholesaleSheet() {
 function renderConfigInfo(extra = '') {
   const getId = url => {
     if (!url) return 'не подключена';
-    try {
-      return `${sheetId(url).slice(0, 8)}…`;
-    } catch {
-      return 'неверная ссылка';
-    }
+    try { return `${sheetId(url).slice(0, 8)}…`; } catch { return 'неверная ссылка'; }
   };
-
-  $('configInfo').innerHTML = extra || `
-    Основная таблица: <b>${esc(getId(state.config.sheetUrl))}</b><br>
-    Путевой лист: <b>${esc(getId(state.config.wholesaleSheetUrl))}</b><br>
-    Настройки сохраняются в этом браузере.
-  `;
+  $('configInfo').innerHTML = extra || `Основная таблица: <b>${esc(getId(state.config.sheetUrl))}</b><br>Путевой лист: <b>${esc(getId(state.config.wholesaleSheetUrl))}</b><br>Настройки сохраняются в этом браузере.`;
 }
 
 $('adminOpen').onclick = openAdmin;
 $('adminClose').onclick = closeAdmin;
 $('loginBtn').onclick = login;
-$('adminPassword').onkeydown = event => {
-  if (event.key === 'Enter') login();
-};
+$('adminPassword').onkeydown = event => { if (event.key === 'Enter') login(); };
 $('logoutBtn').onclick = logout;
 $('testBtn').onclick = testSheet;
 $('wholesaleTestBtn').onclick = testWholesaleSheet;
 $('saveBtn').onclick = saveConfig;
-window.onclick = event => {
-  if (event.target === $('adminModal')) closeAdmin();
-};
+window.onclick = event => { if (event.target === $('adminModal')) closeAdmin(); };
 
 loadConfig();
 ensureFbsConfigUi();
-
 const cachedDashboard = loadDashboardData();
 if (cachedDashboard) renderCachedDashboard(cachedDashboard);
-
 loadAll();
 startTimer();
