@@ -11,45 +11,34 @@
 
   function collect(period) {
     const people = new Map();
-    const add = (name, im = 0, wholesale = 0, fbs = 0) => {
+    const add = (name, points = 0) => {
       name = text(name);
       if (!name || name === 'Нет данных') return;
-      if (!people.has(name)) people.set(name, { name, im: 0, wholesale: 0, fbs: 0 });
-      const person = people.get(name);
-      person.im += number(im);
-      person.wholesale += number(wholesale);
-      person.fbs += number(fbs);
+      if (!people.has(name)) people.set(name, { name, total: 0 });
+      people.get(name).total += number(points);
     };
 
-    // ИМ: собранный заказ = 1 балл, каждый помол = 2 балла.
     document.querySelectorAll(`#${period.main} .row`).forEach(row => {
       const cells = row.children;
       if (cells.length < 5) return;
       const assembled = number(cells[2]?.textContent);
       const grinds = number(cells[3]?.textContent);
-      add(cells[1]?.textContent, assembled + grinds * 2, 0, 0);
+      add(cells[1]?.textContent, assembled + grinds * 2);
     });
 
-    // ОПТ: 1 штука = 1 балл. Периоды и сами данные берутся из существующего блока ОПТ.
     document.querySelectorAll(`#${period.wholesale} .wholesale-row`).forEach(row => {
       const cells = row.children;
       if (cells.length < 3) return;
-      add(cells[1]?.textContent, 0, cells[2]?.textContent, 0);
+      add(cells[1]?.textContent, cells[2]?.textContent);
     });
 
-    // ФБС: 1 штука = 1 балл. Периоды и сами данные берутся из существующего блока ФБС.
     document.querySelectorAll(`#${period.fbs} .wholesale-row`).forEach(row => {
       const cells = row.children;
       if (cells.length < 3) return;
-      add(cells[1]?.textContent, 0, 0, cells[2]?.textContent);
+      add(cells[1]?.textContent, cells[2]?.textContent);
     });
 
-    return [...people.values()]
-      .map(person => ({
-        ...person,
-        total: person.im + person.wholesale + person.fbs
-      }))
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ru'));
+    return [...people.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ru'));
   }
 
   function render() {
@@ -57,16 +46,18 @@
       const target = document.getElementById(period.target);
       if (!target) return;
       const people = collect(period);
+      const totalPoints = people.reduce((sum, person) => sum + person.total, 0);
 
-      target.innerHTML = people.length ? people.map((person, index) => `
+      target.innerHTML = people.length ? people.map((person, index) => {
+        const share = totalPoints > 0 ? (person.total / totalPoints) * 100 : 0;
+        return `
         <div class="people-overall-row ${index === 0 ? 'top1' : ''}">
           <div class="rank">${index < 3 ? ['🥇','🥈','🥉'][index] + ' ' : ''}${index + 1}</div>
           <div class="name" title="${esc(person.name)}">${esc(person.name)}</div>
-          <div class="people-overall-points">${person.im.toLocaleString('ru-RU')}</div>
-          <div class="people-overall-points">${person.wholesale.toLocaleString('ru-RU')}</div>
-          <div class="people-overall-points">${person.fbs.toLocaleString('ru-RU')}</div>
           <div class="people-overall-score">${person.total.toLocaleString('ru-RU')}</div>
-        </div>`).join('') : '<div class="empty">Нет данных</div>';
+          <div class="people-overall-points">${share.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</div>
+        </div>`;
+      }).join('') : '<div class="empty">Нет данных</div>';
     });
   }
 
