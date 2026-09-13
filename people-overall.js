@@ -38,8 +38,8 @@
     });
 
     return [...people.values()]
-      .map(person => ({ ...person, total: person.assembled + person.qty, score: person.assembled + person.qty + person.grinds * 2 }))
-      .sort((a, b) => b.score - a.score || b.total - a.total || a.name.localeCompare(b.name, 'ru'));
+      .map(person => ({ ...person, score: person.assembled + person.qty + person.grinds * 2 }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'ru'));
   }
 
   function render() {
@@ -51,8 +51,6 @@
         <div class="people-overall-row ${index === 0 ? 'top1' : ''}">
           <div class="rank">${index < 3 ? ['🥇','🥈','🥉'][index] + ' ' : ''}${index + 1}</div>
           <div class="name" title="${esc(person.name)}">${esc(person.name)}</div>
-          <div class="people-overall-total">${person.total.toLocaleString('ru-RU')}</div>
-          <div class="people-overall-grinds">Помол: ${person.grinds.toLocaleString('ru-RU')}</div>
           <div class="people-overall-score">${person.score.toLocaleString('ru-RU')}</div>
         </div>`).join('') : '<div class="empty">Нет данных</div>';
     });
