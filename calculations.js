@@ -1,3 +1,13 @@
+const GARBAGE_COLLECTOR_NAMES = new Set([
+  '-',
+  '**фиосборщика',
+  'фиосборщика',
+  'фио',
+  '**фиосборщик'
+]);
+
+const FBS_TYPES = new Set(['озон фбс', 'вб фбс', 'яндекс фбс']);
+
 function dates(start, end) {
   const result = [];
   for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
@@ -196,11 +206,11 @@ function calcMainTotals(sheets, config) {
 
 function isGarbageCollectorName(value) {
   const normalized = norm(value).replace(/\s+/g, '');
-  return new Set(['-', '**фиосборщика', 'фиосборщика', 'фио', '**фиосборщик']).has(normalized);
+  return GARBAGE_COLLECTOR_NAMES.has(normalized);
 }
 
 function isFbsType(value) {
-  return new Set(['озон фбс', 'вб фбс', 'яндекс фбс']).has(norm(value));
+  return FBS_TYPES.has(norm(value));
 }
 
 function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = null } = {}) {
