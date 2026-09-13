@@ -90,12 +90,7 @@ function parseDateMarker(value) {
   const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
   if (!match) return null;
 
-  const date = new Date(
-    Number(match[3]),
-    Number(match[2]) - 1,
-    Number(match[1])
-  );
-
+  const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
   const valid =
     date.getFullYear() === Number(match[3]) &&
     date.getMonth() === Number(match[2]) - 1 &&
@@ -106,13 +101,7 @@ function parseDateMarker(value) {
 
 function validColumn(value, headers) {
   const index = Number(value);
-  return (
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index < headers.length &&
-    headers[index] !== undefined &&
-    headers[index] !== ''
-  )
+  return Number.isInteger(index) && index >= 0 && index < headers.length && headers[index] !== undefined && headers[index] !== ''
     ? index
     : -1;
 }
@@ -145,45 +134,11 @@ function parseQty(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-function calcMain(sheets, config) {
+function collectMainStats(sheets, config) {
   const nameIndex = Number(config.nameCol);
   const statusIndex = Number(config.statusCol);
   const grindIndex = Number(config.grindCol);
   const collectors = new Map();
-
-  for (const sheet of sheets) {
-    for (const row of sheet.rows) {
-      const name = (row[nameIndex] || '').trim();
-      if (!name) continue;
-
-      if (!collectors.has(name)) {
-        collectors.set(name, { assembled: 0, grinds: 0 });
-      }
-
-      const collector = collectors.get(name);
-      if (norm(row[statusIndex]) === 'собран') collector.assembled += 1;
-      if (String(row[grindIndex] ?? '').trim() !== '') collector.grinds += 1;
-    }
-  }
-
-  return [...collectors.entries()]
-    .map(([name, data]) => ({
-      name,
-      ...data,
-      score: data.assembled + data.grinds * 2
-    }))
-    .sort((a, b) =>
-      b.score - a.score ||
-      b.assembled - a.assembled ||
-      b.grinds - a.grinds ||
-      a.name.localeCompare(b.name, 'ru')
-    );
-}
-
-function calcMainTotals(sheets, config) {
-  const nameIndex = Number(config.nameCol);
-  const statusIndex = Number(config.statusCol);
-  const grindIndex = Number(config.grindCol);
   let assembled = 0;
   let grinds = 0;
 
@@ -192,27 +147,56 @@ function calcMainTotals(sheets, config) {
       const name = (row[nameIndex] || '').trim();
       if (!name) continue;
 
-      if (norm(row[statusIndex]) === 'собран') assembled += 1;
-      if (String(row[grindIndex] ?? '').trim() !== '') grinds += 1;
+      const isAssembled = norm(row[statusIndex]) === 'собран';
+      const hasGrind = String(row[grindIndex] ?? '').trim() !== '';
+
+      if (isAssembled) assembled += 1;
+      if (hasGrind) grinds += 1;
+
+      if (!collectors.has(name)) {
+        collectors.set(name, { assembled: 0, grinds: 0 });
+      }
+
+      const collector = collectors.get(name);
+      if (isAssembled) collector.assembled += 1;
+      if (hasGrind) collector.grinds += 1;
     }
   }
 
+  const data = [...collectors.entries()]
+    .map(([name, stats]) => ({
+      name,
+      ...stats,
+      score: stats.assembled + stats.grinds * 2
+    }))
+    .sort((a, b) =>
+      b.score - a.score ||
+      b.assembled - a.assembled ||
+      b.grinds - a.grinds ||
+      a.name.localeCompare(b.name, 'ru')
+    );
+
   return {
-    assembled,
-    grinds,
-    score: assembled + grinds * 2
+    data,
+    totals: {
+      assembled,
+      grinds,
+      score: assembled + grinds * 2
+    }
   };
+}
+
+function calcMain(sheets, config) {
+  return collectMainStats(sheets, config).data;
+}
+
+function calcMainTotals(sheets, config) {
+  return collectMainStats(sheets, config).totals;
 }
 
 function isGarbageCollectorName(value) {
   const normalized = norm(value).replace(/\s+/g, '');
-  return new Set([
-    '-',
-    '**фиосборщика',
-    'фиосборщика',
-    'фио',
-    '**фиосборщик'
-  ]).has(normalized);
+  return new Set(['-', '**фиосборщика', 'фиосборщика', 'фио', '**фиосборщик']).has(normalized);
 }
 
 function isFbsType(value) {
@@ -239,9 +223,7 @@ function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = nul
     const name = String(row[nameIndex] ?? '').trim();
     const qty = parseQty(row[qtyIndex]);
 
-    if (!name || norm(name) === 'фио' || isGarbageCollectorName(name) || qty <= 0) {
-      continue;
-    }
+    if (!name || norm(name) === 'фио' || isGarbageCollectorName(name) || qty <= 0) continue;
 
     result.push({ date: new Date(currentDate), name, qty });
   }
