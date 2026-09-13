@@ -8,12 +8,16 @@
   const text = value => String(value ?? '').trim();
   const number = value => Number(String(value ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
   const esc = value => text(value).replace(/[&<>\"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '\"':'&quot;', "'":'&#039;' }[char]));
+  const isValidName = name => {
+    const normalized = text(name).toLowerCase();
+    return normalized && normalized !== '-' && normalized !== '—' && normalized !== 'нет данных' && !normalized.includes('фио сборщика');
+  };
 
   function collect(period) {
     const people = new Map();
     const add = (name, points = 0) => {
       name = text(name);
-      if (!name || name === 'Нет данных') return;
+      if (!isValidName(name)) return;
       if (!people.has(name)) people.set(name, { name, total: 0 });
       people.get(name).total += number(points);
     };
