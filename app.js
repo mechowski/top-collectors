@@ -697,12 +697,14 @@ async function testSheet() {
 
   try {
     const data = await fetchSheet(sheetName(new Date()), { force: true, allowEmpty: true });
-    if (!data.headers.length) {
-      renderConfigInfo('Соединение успешно, но текущий лист пока пуст.');
-    } else {
+    if (data.headers.length) {
       populateColumns(data.headers);
-      renderConfigInfo('Основная таблица: соединение успешно.');
     }
+    renderConfigInfo(
+      data.headers.length
+        ? 'Основная таблица: соединение успешно. Столбцы найдены.'
+        : 'Основная таблица: соединение успешно. Сегодняшний лист пока пуст.'
+    );
   } catch {
     state.config.sheetUrl = previous;
     renderConfigInfo('Не удалось прочитать текущий лист основной таблицы.');
@@ -765,3 +767,12 @@ $('loginBtn').onclick = login;
 $('adminPassword').onkeydown = event => {
   if (event.key === 'Enter') login();
 };
+$('logoutBtn').onclick = logout;
+$('testBtn').onclick = testSheet;
+$('wholesaleTestBtn').onclick = testWholesaleSheet;
+$('saveBtn').onclick = saveConfig;
+
+loadConfig();
+renderCachedDashboard(loadDashboardData());
+startTimer();
+loadAll();
