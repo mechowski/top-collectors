@@ -41,7 +41,7 @@ const wholesalePeriods = {
 const fbsPeriods = {
   today: { rows: 'fbsRowsToday', updated: 'fbsUpdatedToday', total: 'fbsTotalToday', dot: 'fbsDotToday', text: 'fbsPeriodToday' },
   week: { rows: 'fbsRowsWeek', updated: 'fbsUpdatedWeek', total: 'fbsTotalWeek', dot: 'fbsDotWeek', text: 'fbsPeriodWeek' },
-  month: { rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'dotMonth', text: 'fbsPeriodMonth' }
+  month: { rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'fbsDotMonth', text: 'fbsPeriodMonth' }
 };
 
 function esc(value) {
