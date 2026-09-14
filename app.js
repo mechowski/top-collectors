@@ -41,7 +41,7 @@ const wholesalePeriods = {
 const fbsPeriods = {
   today: { rows: 'fbsRowsToday', updated: 'fbsUpdatedToday', total: 'fbsTotalToday', dot: 'fbsDotToday', text: 'fbsPeriodToday' },
   week: { rows: 'fbsRowsWeek', updated: 'fbsUpdatedWeek', total: 'fbsTotalWeek', dot: 'fbsDotWeek', text: 'fbsPeriodWeek' },
-  month: { rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'fbsDotMonth', text: 'fbsPeriodMonth' }
+  month: { rows: 'fbsRowsMonth', updated: 'fbsUpdatedMonth', total: 'fbsTotalMonth', dot: 'dotMonth', text: 'fbsPeriodMonth' }
 };
 
 function esc(value) {
@@ -585,18 +585,21 @@ function renderQuantityData(result) {
 async function loadMainSection() {
   if (!state.config.sheetUrl) return {};
 
-  const todaySheet = await fetchSheet(sheetName(new Date()));
-  const columnsAreInvalid = [
-    state.config.nameCol,
-    state.config.statusCol,
-    state.config.grindCol
-  ].some(column => validColumn(column, todaySheet.headers) < 0);
+  const todaySheet = await fetchSheet(sheetName(new Date()), { allowEmpty: true });
 
-  if (columnsAreInvalid) {
-    populateColumns(todaySheet.headers);
-    state.config.nameCol = $('nameCol').value;
-    state.config.statusCol = $('statusCol').value;
-    state.config.grindCol = $('grindCol').value;
+  if (todaySheet.headers.length) {
+    const columnsAreInvalid = [
+      state.config.nameCol,
+      state.config.statusCol,
+      state.config.grindCol
+    ].some(column => validColumn(column, todaySheet.headers) < 0);
+
+    if (columnsAreInvalid) {
+      populateColumns(todaySheet.headers);
+      state.config.nameCol = $('nameCol').value;
+      state.config.statusCol = $('statusCol').value;
+      state.config.grindCol = $('grindCol').value;
+    }
   }
 
   const data = await loadMainData();
@@ -693,9 +696,13 @@ async function testSheet() {
   $('testBtn').textContent = 'Проверка…';
 
   try {
-    const data = await fetchSheet(sheetName(new Date()), { force: true });
-    populateColumns(data.headers);
-    renderConfigInfo('Основная таблица: соединение успешно.');
+    const data = await fetchSheet(sheetName(new Date()), { force: true, allowEmpty: true });
+    if (!data.headers.length) {
+      renderConfigInfo('Соединение успешно, но текущий лист пока пуст.');
+    } else {
+      populateColumns(data.headers);
+      renderConfigInfo('Основная таблица: соединение успешно.');
+    }
   } catch {
     state.config.sheetUrl = previous;
     renderConfigInfo('Не удалось прочитать текущий лист основной таблицы.');
@@ -758,20 +765,3 @@ $('loginBtn').onclick = login;
 $('adminPassword').onkeydown = event => {
   if (event.key === 'Enter') login();
 };
-$('logoutBtn').onclick = logout;
-$('testBtn').onclick = testSheet;
-$('wholesaleTestBtn').onclick = testWholesaleSheet;
-$('saveBtn').onclick = saveConfig;
-
-window.onclick = event => {
-  if (event.target === $('adminModal')) closeAdmin();
-};
-
-loadConfig();
-ensureFbsConfigUi();
-
-const cachedDashboard = loadDashboardData();
-if (cachedDashboard) renderCachedDashboard(cachedDashboard);
-
-loadAll();
-startTimer();
