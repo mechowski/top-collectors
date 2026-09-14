@@ -57,7 +57,8 @@ function collectMainStats(sheets, config) {
       if (!name) continue;
 
       const isAssembled = norm(row[statusIndex]) === 'собран';
-      const hasGrind = String(row[grindIndex] ?? '').trim() !== '';
+      // Помол является частью собранного заказа и считается только вместе со статусом "собран".
+      const hasGrind = isAssembled && String(row[grindIndex] ?? '').trim() !== '';
 
       if (isAssembled) assembled += 1;
       if (hasGrind) grinds += 1;
