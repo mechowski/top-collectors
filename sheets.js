@@ -151,7 +151,7 @@ function clearSheetCache(url) {
   }
 }
 
-async function fetchSheet(name, { force = false } = {}) {
+async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
   const url = state.config.sheetUrl;
   if (!url) throw new Error('empty-url');
 
@@ -166,7 +166,10 @@ async function fetchSheet(name, { force = false } = {}) {
     const text = await fetchCsv(url, name);
     const data = parseCsv(text);
 
-    if (!data.length) throw new Error('empty');
+    if (!data.length) {
+      if (allowEmpty) return { headers: [], rows: [] };
+      throw new Error('empty');
+    }
 
     const result = {
       headers: data[0],
