@@ -61,7 +61,7 @@
   }
 
   function getVisibilityConfig() {
-    const config = window.state?.config || {};
+    const config = typeof state !== 'undefined' ? state.config : {};
     return {
       showMain: config.showMain !== false,
       showWholesale: config.showWholesale !== false,
@@ -123,7 +123,7 @@
   }
 
   function saveVisibilityAfterMainSave() {
-    const config = window.state?.config;
+    const config = typeof state !== 'undefined' ? state.config : null;
     if (!config) return;
 
     config.showMain = document.getElementById('showMain')?.checked !== false;
