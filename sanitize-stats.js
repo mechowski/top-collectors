@@ -60,11 +60,117 @@
     });
   }
 
+  const VISIBILITY_DEFAULTS = {
+    showMain: true,
+    showWholesale: true,
+    showFbs: true
+  };
+
+  function getVisibilityConfig() {
+    const config = window.state?.config || {};
+    return {
+      showMain: config.showMain !== false,
+      showWholesale: config.showWholesale !== false,
+      showFbs: config.showFbs !== false
+    };
+  }
+
+  function applyVisibility() {
+    const titles = [...document.querySelectorAll('.section-title')];
+    const boards = [...document.querySelectorAll('.boards')];
+    const visibility = getVisibilityConfig();
+
+    const setSection = (index, visible) => {
+      if (titles[index]) titles[index].style.display = visible ? '' : 'none';
+      if (boards[index]) boards[index].style.display = visible ? '' : 'none';
+    };
+
+    setSection(0, visibility.showMain);
+    setSection(1, visibility.showWholesale);
+    setSection(2, visibility.showFbs);
+  }
+
+  function ensureVisibilityUi() {
+    const settings = document.getElementById('settingsView');
+    if (!settings || document.getElementById('visibilitySettings')) return;
+
+    const section = document.createElement('div');
+    section.className = 'admin-section';
+    section.id = 'visibilitySettings';
+    section.innerHTML = `
+      <h3>Отображение блоков</h3>
+      <p>Настройка влияет только на отображение. Подсчёты и общая статистика продолжают учитывать все данные.</p>
+      <label class="visibility-option">
+        <input type="checkbox" id="showMain">
+        <span>Показывать «Сборка ИМ»</span>
+      </label>
+      <label class="visibility-option">
+        <input type="checkbox" id="showWholesale">
+        <span>Показывать «Сборка опта»</span>
+      </label>
+      <label class="visibility-option">
+        <input type="checkbox" id="showFbs">
+        <span>Показывать «Сборка ФБС»</span>
+      </label>
+    `;
+
+    const sourceNote = document.getElementById('configInfo');
+    settings.insertBefore(section, sourceNote || settings.lastElementChild);
+    syncVisibilityUi();
+  }
+
+  function syncVisibilityUi() {
+    const visibility = getVisibilityConfig();
+    ['showMain', 'showWholesale', 'showFbs'].forEach(id => {
+      const input = document.getElementById(id);
+      if (input) input.checked = visibility[id];
+    });
+  }
+
+  function saveVisibilityAfterMainSave() {
+    const config = window.state?.config;
+    if (!config) return;
+
+    config.showMain = document.getElementById('showMain')?.checked !== false;
+    config.showWholesale = document.getElementById('showWholesale')?.checked !== false;
+    config.showFbs = document.getElementById('showFbs')?.checked !== false;
+
+    localStorage.setItem('topCollectorsConfigV2', JSON.stringify(config));
+    applyVisibility();
+  }
+
+  function setupAdminIntegration() {
+    ensureVisibilityUi();
+
+    const saveButton = document.getElementById('saveBtn');
+    if (saveButton && !saveButton.dataset.visibilityWrapped) {
+      const originalSave = saveButton.onclick;
+      saveButton.onclick = () => {
+        if (typeof originalSave === 'function') originalSave();
+        saveVisibilityAfterMainSave();
+      };
+      saveButton.dataset.visibilityWrapped = '1';
+    }
+
+    const adminButton = document.getElementById('adminOpen');
+    if (adminButton && !adminButton.dataset.visibilityWrapped) {
+      const originalOpen = adminButton.onclick;
+      adminButton.onclick = event => {
+        if (typeof originalOpen === 'function') originalOpen(event);
+        ensureVisibilityUi();
+        syncVisibilityUi();
+      };
+      adminButton.dataset.visibilityWrapped = '1';
+    }
+  }
+
   const observer = new MutationObserver(clean);
   groups.forEach(({ id }) => {
     const element = document.getElementById(id);
     if (element) observer.observe(element, { childList: true, subtree: true });
   });
 
+  setupAdminIntegration();
+  applyVisibility();
   clean();
 })();
