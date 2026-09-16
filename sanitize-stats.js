@@ -47,7 +47,7 @@
       ['Month', 'month']
     ];
 
-    periods.forEach(([suffix, key]) => {
+    periods.forEach(([suffix]) => {
       const mainScore = sumVisible(`#rows${suffix} .row`, 4);
       const wholesale = sumVisible(`#wholesaleRows${suffix} .wholesale-row`, 2);
       const fbs = sumVisible(`#fbsRows${suffix} .wholesale-row`, 2);
@@ -59,12 +59,6 @@
       }
     });
   }
-
-  const VISIBILITY_DEFAULTS = {
-    showMain: true,
-    showWholesale: true,
-    showFbs: true
-  };
 
   function getVisibilityConfig() {
     const config = window.state?.config || {};
@@ -80,14 +74,15 @@
     const boards = [...document.querySelectorAll('.boards')];
     const visibility = getVisibilityConfig();
 
-    const setSection = (index, visible) => {
-      if (titles[index]) titles[index].style.display = visible ? '' : 'none';
-      if (boards[index]) boards[index].style.display = visible ? '' : 'none';
+    const setSection = (titleIndex, boardIndex, visible) => {
+      if (titles[titleIndex]) titles[titleIndex].style.display = visible ? '' : 'none';
+      if (boards[boardIndex]) boards[boardIndex].style.display = visible ? '' : 'none';
     };
 
-    setSection(0, visibility.showMain);
-    setSection(1, visibility.showWholesale);
-    setSection(2, visibility.showFbs);
+    // Первые два .section-title — это общая статистика и общая статистика сборки.
+    setSection(2, 0, visibility.showMain);
+    setSection(3, 1, visibility.showWholesale);
+    setSection(4, 2, visibility.showFbs);
   }
 
   function ensureVisibilityUi() {
@@ -145,8 +140,8 @@
     const saveButton = document.getElementById('saveBtn');
     if (saveButton && !saveButton.dataset.visibilityWrapped) {
       const originalSave = saveButton.onclick;
-      saveButton.onclick = () => {
-        if (typeof originalSave === 'function') originalSave();
+      saveButton.onclick = event => {
+        if (typeof originalSave === 'function') originalSave(event);
         saveVisibilityAfterMainSave();
       };
       saveButton.dataset.visibilityWrapped = '1';
