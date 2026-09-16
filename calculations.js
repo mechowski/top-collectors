@@ -43,45 +43,6 @@ function parseQty(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-function normalizeSurname(value) {
-  return norm(value)
-    .replace(/ё/g, 'е')
-    .replace(/[^а-яa-z\s-]/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(' ')[0] || '';
-}
-
-function parseBonus(value) {
-  return parseQty(value);
-}
-
-function collectBonusStats(rows, nameIndex, statusIndex, bonusIndex) {
-  const result = new Map();
-  const today = new Date();
-
-  for (const row of rows) {
-    if (norm(row[statusIndex]) !== 'собран') continue;
-
-    const marker = row.map(parseDateMarker).find(Boolean);
-    if (!marker) continue;
-
-    const markerDay = new Date(marker.getFullYear(), marker.getMonth(), marker.getDate());
-    const currentDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    if (markerDay > currentDay) continue;
-
-    const surname = normalizeSurname(row[nameIndex]);
-    if (!surname || isGarbageCollectorName(surname)) continue;
-
-    const bonus = parseBonus(row[bonusIndex]);
-    if (!bonus) continue;
-
-    result.set(surname, (result.get(surname) || 0) + bonus);
-  }
-
-  return result;
-}
-
 function collectMainStats(sheets, config) {
   const nameIndex = Number(config.nameCol);
   const statusIndex = Number(config.statusCol);
@@ -96,6 +57,7 @@ function collectMainStats(sheets, config) {
       if (!name) continue;
 
       const isAssembled = norm(row[statusIndex]) === 'собран';
+      // Помол является частью собранного заказа и считается только вместе со статусом "собран".
       const hasGrind = isAssembled && String(row[grindIndex] ?? '').trim() !== '';
 
       if (isAssembled) assembled += 1;
