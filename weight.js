@@ -48,14 +48,12 @@ function setWeightMultiplier(position, value) {
   saveWeightSettings();
 }
 
-function collectWeightPositions(sheets, selectedIndex = '') {
+function collectWeightPositions(sheets) {
   const positions = new Map();
 
   for (const sheet of Array.isArray(sheets) ? sheets : []) {
     const headers = Array.isArray(sheet?.headers) ? sheet.headers : [];
-    const sectionIndex = selectedIndex !== '' && Number.isInteger(Number(selectedIndex)) && Number(selectedIndex) >= 0 && Number(selectedIndex) < headers.length
-      ? Number(selectedIndex)
-      : headers.findIndex(header => weightNorm(header) === 'раздел');
+    const sectionIndex = headers.findIndex(header => weightNorm(header) === 'раздел');
     if (sectionIndex < 0) continue;
 
     for (const row of sheet.rows || []) {
