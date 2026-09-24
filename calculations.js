@@ -43,41 +43,61 @@ function parseQty(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-function collectMainStats(sheets, config) {
+function collectMainStats(sheets, config, weights = {}) {
   const nameIndex = Number(config.nameCol);
   const statusIndex = Number(config.statusCol);
   const grindIndex = Number(config.grindCol);
   const collectors = new Map();
   let assembled = 0;
   let grinds = 0;
+  let totalScore = 0;
+
+  const getMultiplier = value => {
+    const key = norm(value).replace(/\s+/g, ' ');
+    const raw = weights && Object.prototype.hasOwnProperty.call(weights, key)
+      ? Number(weights[key])
+      : 1;
+    return Number.isFinite(raw) && raw >= 0 ? raw : 1;
+  };
 
   for (const sheet of sheets) {
+    const sectionIndex = sheet.headers.findIndex(header => norm(header).replace(/^\*+|\*+$/g, '') === 'раздел');
+
     for (const row of sheet.rows) {
-      const name = (row[nameIndex] || '').trim();
+      const name = String(row[nameIndex] || '').trim();
       if (!name) continue;
 
       const isAssembled = norm(row[statusIndex]) === 'собран';
       // Помол является частью собранного заказа и считается только вместе со статусом "собран".
       const hasGrind = isAssembled && String(row[grindIndex] ?? '').trim() !== '';
+      const multiplier = getMultiplier(sectionIndex >= 0 ? row[sectionIndex] : '');
 
       if (isAssembled) assembled += 1;
       if (hasGrind) grinds += 1;
 
       if (!collectors.has(name)) {
-        collectors.set(name, { assembled: 0, grinds: 0 });
+        collectors.set(name, { assembled: 0, grinds: 0, score: 0 });
       }
 
       const collector = collectors.get(name);
-      if (isAssembled) collector.assembled += 1;
-      if (hasGrind) collector.grinds += 1;
+      if (isAssembled) {
+        collector.assembled += 1;
+        collector.score += multiplier;
+        totalScore += multiplier;
+      }
+
+      if (hasGrind) {
+        collector.grinds += 1;
+        collector.score += multiplier * 2;
+        totalScore += multiplier * 2;
+      }
     }
   }
 
   const data = [...collectors.entries()]
     .map(([name, stats]) => ({
       name,
-      ...stats,
-      score: stats.assembled + stats.grinds * 2
+      ...stats
     }))
     .sort((a, b) =>
       b.score - a.score ||
@@ -91,17 +111,17 @@ function collectMainStats(sheets, config) {
     totals: {
       assembled,
       grinds,
-      score: assembled + grinds * 2
+      score: totalScore
     }
   };
 }
 
-function calcMain(sheets, config) {
-  return collectMainStats(sheets, config).data;
+function calcMain(sheets, config, weights = {}) {
+  return collectMainStats(sheets, config, weights).data;
 }
 
-function calcMainTotals(sheets, config) {
-  return collectMainStats(sheets, config).totals;
+function calcMainTotals(sheets, config, weights = {}) {
+  return collectMainStats(sheets, config, weights).totals;
 }
 
 function isGarbageCollectorName(value) {
