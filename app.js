@@ -3,6 +3,7 @@ const DEFAULT_CONFIG = {
   nameCol: '',
   statusCol: '',
   grindCol: '',
+  weightCol: '',
   refreshSec: 15,
   wholesaleSheetUrl: '',
   wholesaleNameCol: '',
@@ -94,6 +95,7 @@ function saveConfig() {
     nameCol: $('nameCol').value,
     statusCol: $('statusCol').value,
     grindCol: $('grindCol').value,
+    weightCol: $('weightCol').value,
     refreshSec: Number($('refreshSec').value) || 15,
     wholesaleSheetUrl: $('wholesaleSheetUrl').value.trim(),
     wholesaleNameCol: $('wholesaleNameCol').value,
@@ -232,6 +234,12 @@ function populateColumns(headers) {
     headers,
     state.config.grindCol,
     [/помол/i]
+  );
+
+  $('weightCol').innerHTML = buildColumnOptions(
+    headers,
+    state.config.weightCol,
+    [/^\\*+раздел\\*+$/i, /^раздел$/i, /раздел/i]
   );
 }
 
