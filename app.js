@@ -179,12 +179,14 @@ async function login() {
     localStorage.setItem(PASSWORD_KEY, currentHash);
     sessionStorage.setItem(SESSION_KEY, '1');
     showSettings();
+    updateWeightButtonVisibility();
     return;
   }
 
   if (currentHash === savedHash) {
     sessionStorage.setItem(SESSION_KEY, '1');
     showSettings();
+    updateWeightButtonVisibility();
   } else {
     $('loginError').style.display = 'block';
   }
@@ -192,6 +194,8 @@ async function login() {
 
 function logout() {
   sessionStorage.removeItem(SESSION_KEY);
+  closeWeight();
+  updateWeightButtonVisibility();
   showLogin();
 }
 
@@ -449,6 +453,9 @@ async function loadMainData() {
 
   const byName = new Map(sheets);
 
+  rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
+  if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
+
   return Object.fromEntries(
     PERIOD_TYPES.map(type => {
       const available = dateSets[type]
@@ -456,7 +463,7 @@ async function loadMainData() {
         .filter(Boolean);
 
       return [type, {
-        data: calcMain(available, state.config),
+        data: calcMain(available, state.config, weightState.multipliers),
         loaded: available.length
       }];
     })
@@ -762,6 +769,7 @@ function renderConfigInfo(extra = '') {
 }
 
 $('adminOpen').onclick = openAdmin;
+$('weightOpen').onclick = openWeight;
 $('adminClose').onclick = closeAdmin;
 $('loginBtn').onclick = login;
 $('adminPassword').onkeydown = event => {
@@ -773,6 +781,8 @@ $('wholesaleTestBtn').onclick = testWholesaleSheet;
 $('saveBtn').onclick = saveConfig;
 
 loadConfig();
+loadWeightSettings();
+updateWeightButtonVisibility();
 renderCachedDashboard(loadDashboardData());
 startTimer();
 loadAll();
