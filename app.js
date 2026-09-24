@@ -453,8 +453,12 @@ async function loadMainData() {
 
   const byName = new Map(sheets);
 
-  rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
-  if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
+  if (typeof rememberWeightPositions === 'function' && typeof collectWeightPositions === 'function') {
+    rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
+    if (document.getElementById('weightModal')?.classList.contains('open') && typeof renderWeightPositions === 'function') {
+      renderWeightPositions();
+    }
+  }
 
   return Object.fromEntries(
     PERIOD_TYPES.map(type => {
@@ -463,7 +467,11 @@ async function loadMainData() {
         .filter(Boolean);
 
       return [type, {
-        data: calcMain(available, state.config, weightState.multipliers),
+        data: calcMain(
+          available,
+          state.config,
+          typeof weightState !== 'undefined' ? weightState.multipliers : {}
+        ),
         loaded: available.length
       }];
     })
@@ -769,7 +777,7 @@ function renderConfigInfo(extra = '') {
 }
 
 $('adminOpen').onclick = openAdmin;
-$('weightOpen').onclick = openWeight;
+$('weightOpen').onclick = typeof openWeight === 'function' ? openWeight : null;
 $('adminClose').onclick = closeAdmin;
 $('loginBtn').onclick = login;
 $('adminPassword').onkeydown = event => {
@@ -781,8 +789,8 @@ $('wholesaleTestBtn').onclick = testWholesaleSheet;
 $('saveBtn').onclick = saveConfig;
 
 loadConfig();
-loadWeightSettings();
-updateWeightButtonVisibility();
+if (typeof loadWeightSettings === 'function') loadWeightSettings();
+if (typeof updateWeightButtonVisibility === 'function') updateWeightButtonVisibility();
 renderCachedDashboard(loadDashboardData());
 startTimer();
 loadAll();
