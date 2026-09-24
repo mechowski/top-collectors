@@ -3,7 +3,6 @@ const DEFAULT_CONFIG = {
   nameCol: '',
   statusCol: '',
   grindCol: '',
-  weightCol: '',
   refreshSec: 15,
   wholesaleSheetUrl: '',
   wholesaleNameCol: '',
@@ -95,7 +94,6 @@ function saveConfig() {
     nameCol: $('nameCol').value,
     statusCol: $('statusCol').value,
     grindCol: $('grindCol').value,
-    weightCol: $('weightCol').value,
     refreshSec: Number($('refreshSec').value) || 15,
     wholesaleSheetUrl: $('wholesaleSheetUrl').value.trim(),
     wholesaleNameCol: $('wholesaleNameCol').value,
@@ -234,12 +232,6 @@ function populateColumns(headers) {
     headers,
     state.config.grindCol,
     [/помол/i]
-  );
-
-  $('weightCol').innerHTML = buildColumnOptions(
-    headers,
-    state.config.weightCol,
-    [/^\\*+раздел\\*+$/i, /^раздел$/i, /раздел/i]
   );
 }
 
@@ -461,12 +453,8 @@ async function loadMainData() {
 
   const byName = new Map(sheets);
 
-  if (typeof rememberWeightPositions === 'function' && typeof collectWeightPositions === 'function') {
-    rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
-    if (document.getElementById('weightModal')?.classList.contains('open') && typeof renderWeightPositions === 'function') {
-      renderWeightPositions();
-    }
-  }
+  rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
+  if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
 
   return Object.fromEntries(
     PERIOD_TYPES.map(type => {
@@ -475,11 +463,7 @@ async function loadMainData() {
         .filter(Boolean);
 
       return [type, {
-        data: calcMain(
-          available,
-          state.config,
-          typeof weightState !== 'undefined' ? weightState.multipliers : {}
-        ),
+        data: calcMain(available, state.config, weightState.multipliers),
         loaded: available.length
       }];
     })
@@ -785,7 +769,7 @@ function renderConfigInfo(extra = '') {
 }
 
 $('adminOpen').onclick = openAdmin;
-$('weightOpen').onclick = typeof openWeight === 'function' ? openWeight : null;
+$('weightOpen').onclick = openWeight;
 $('adminClose').onclick = closeAdmin;
 $('loginBtn').onclick = login;
 $('adminPassword').onkeydown = event => {
@@ -797,8 +781,8 @@ $('wholesaleTestBtn').onclick = testWholesaleSheet;
 $('saveBtn').onclick = saveConfig;
 
 loadConfig();
-if (typeof loadWeightSettings === 'function') loadWeightSettings();
-if (typeof updateWeightButtonVisibility === 'function') updateWeightButtonVisibility();
+loadWeightSettings();
+updateWeightButtonVisibility();
 renderCachedDashboard(loadDashboardData());
 startTimer();
 loadAll();
