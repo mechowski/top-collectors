@@ -10,6 +10,7 @@ function weightNorm(value) {
     .trim()
     .toLowerCase()
     .replace(/ё/g, 'е')
+    .replace(/^\*+|\*+$/g, '')
     .replace(/\s+/g, ' ');
 }
 
