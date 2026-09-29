@@ -116,6 +116,8 @@ function saveConfig() {
   }
 
   clearDashboardDataCache();
+  if (typeof populateWeightSource === 'function') populateWeightSource();
+  if (typeof populateWeightColumn === 'function') populateWeightColumn();
   startTimer();
   renderConfigInfo('Настройки сохранены.');
   loadAll();
