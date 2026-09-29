@@ -1,8 +1,10 @@
 const WEIGHTS_KEY = 'topCollectorsWeightsV1';
+const WEIGHT_COLUMN_KEY = 'topCollectorsWeightColumnV1';
 
 const weightState = {
   multipliers: {},
-  positions: []
+  positions: [],
+  columnIndex: -1
 };
 
 function weightNorm(value) {
@@ -21,6 +23,11 @@ function parseWeight(value) {
   return Number.isFinite(number) && number >= 0 ? number : 1;
 }
 
+function detectWeightColumn(headers) {
+  const list = Array.isArray(headers) ? headers : [];
+  return list.findIndex(header => weightNorm(header) === 'раздел');
+}
+
 function loadWeightSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(WEIGHTS_KEY) || 'null');
@@ -28,10 +35,27 @@ function loadWeightSettings() {
   } catch {
     weightState.multipliers = {};
   }
+
+  const savedColumn = Number(localStorage.getItem(WEIGHT_COLUMN_KEY));
+  weightState.columnIndex = Number.isInteger(savedColumn) && savedColumn >= 0 ? savedColumn : -1;
 }
 
 function saveWeightSettings() {
   localStorage.setItem(WEIGHTS_KEY, JSON.stringify(weightState.multipliers));
+}
+
+function saveWeightColumn(index) {
+  weightState.columnIndex = Number.isInteger(index) && index >= 0 ? index : -1;
+  if (weightState.columnIndex >= 0) localStorage.setItem(WEIGHT_COLUMN_KEY, String(weightState.columnIndex));
+  else localStorage.removeItem(WEIGHT_COLUMN_KEY);
+}
+
+function resolveWeightColumn(headers) {
+  const list = Array.isArray(headers) ? headers : [];
+  if (weightState.columnIndex >= 0 && weightState.columnIndex < list.length && String(list[weightState.columnIndex] ?? '').trim()) {
+    return weightState.columnIndex;
+  }
+  return detectWeightColumn(list);
 }
 
 function getWeightMultiplier(position) {
@@ -55,7 +79,7 @@ function collectWeightPositions(sheets) {
 
   for (const sheet of Array.isArray(sheets) ? sheets : []) {
     const headers = Array.isArray(sheet?.headers) ? sheet.headers : [];
-    const sectionIndex = headers.findIndex(header => weightNorm(header) === 'раздел');
+    const sectionIndex = resolveWeightColumn(headers);
     if (sectionIndex < 0) continue;
 
     for (const row of sheet.rows || []) {
@@ -136,14 +160,20 @@ function ensureWeightModal() {
         </div>
         <button class="close" id="weightClose" type="button">×</button>
       </div>
-      <div class="weight-note">По умолчанию каждая позиция имеет множитель <b>1×</b>. Настройки сохраняются в этом браузере.</div>
-      <div class="weight-head"><span>Позиция из «Раздел»</span><span>Множитель</span></div>
+      <div class="weight-note">Выберите столбец, значения которого будут использоваться как позиции. Настройки сохраняются в этом браузере.</div>
+      <div class="field weight-column-field">
+        <label for="weightColumn">Столбец с позицией</label>
+        <select id="weightColumn"></select>
+        <div class="hint">По умолчанию выбирается «Раздел», если такой столбец найден.</div>
+      </div>
+      <div class="weight-head"><span>Позиция</span><span>Множитель</span></div>
       <div id="weightRows"><div class="empty">Ожидание данных</div></div>
     </div>
   `;
 
   document.body.appendChild(modal);
   document.getElementById('weightClose').onclick = closeWeight;
+  populateWeightColumn();
   modal.addEventListener('click', event => {
     if (event.target === modal) closeWeight();
   });
@@ -155,9 +185,34 @@ function updateWeightButtonVisibility() {
   button.style.display = typeof isAdmin === 'function' && isAdmin() ? '' : 'none';
 }
 
+function populateWeightColumn() {
+  const select = document.getElementById('weightColumn');
+  if (!select || typeof state === 'undefined') return;
+  const headers = Array.isArray(state.headers) ? state.headers : [];
+  if (!headers.length) {
+    select.innerHTML = '<option value="">Нет загруженных столбцов</option>';
+    return;
+  }
+  const detected = detectWeightColumn(headers);
+  const selected = (weightState.columnIndex >= 0 && weightState.columnIndex < headers.length)
+    ? weightState.columnIndex
+    : detected;
+  select.innerHTML = headers.map((header, index) => `
+    <option value="${index}" ${index === selected ? 'selected' : ''}>${esc(header || `Столбец ${index + 1}`)}</option>
+  `).join('');
+  if (selected >= 0) weightState.columnIndex = selected;
+  select.onchange = () => {
+    saveWeightColumn(Number(select.value));
+    weightState.positions = [];
+    renderWeightPositions([]);
+    if (typeof loadAll === 'function') loadAll();
+  };
+}
+
 function openWeight() {
   if (typeof isAdmin !== 'function' || !isAdmin()) return;
   ensureWeightModal();
+  populateWeightColumn();
   renderWeightPositions();
   document.getElementById('weightModal').classList.add('open');
 }

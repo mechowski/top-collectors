@@ -61,7 +61,10 @@ function collectMainStats(sheets, config, weights = {}) {
   };
 
   for (const sheet of sheets) {
-    const sectionIndex = sheet.headers.findIndex(header => norm(header).replace(/^\*+|\*+$/g, '') === 'раздел');
+    const configuredWeightColumn = typeof weightState !== 'undefined' ? Number(weightState.columnIndex) : -1;
+    const sectionIndex = configuredWeightColumn >= 0 && configuredWeightColumn < sheet.headers.length
+      ? configuredWeightColumn
+      : sheet.headers.findIndex(header => norm(header).replace(/^\*+|\*+$/g, '') === 'раздел');
 
     for (const row of sheet.rows) {
       const name = String(row[nameIndex] || '').trim();
