@@ -160,6 +160,11 @@ function ensureWeightModal() {
         </div>
         <button class="close" id="weightClose" type="button">×</button>
       </div>
+      <div class="field weight-source-field">
+        <label for="weightSourceUrl">Google Таблица для «Сборки ИМ»</label>
+        <input id="weightSourceUrl" type="url" readonly>
+        <div class="hint">Используется та же таблица, которая указана в разделе «Сборка заказов». Отдельная ссылка для «Вес» не задаётся.</div>
+      </div>
       <div class="weight-note">Выберите столбец, значения которого будут использоваться как позиции. Настройки сохраняются в этом браузере.</div>
       <div class="field weight-column-field">
         <label for="weightColumn">Столбец с позицией</label>
@@ -185,7 +190,14 @@ function updateWeightButtonVisibility() {
   button.style.display = typeof isAdmin === 'function' && isAdmin() ? '' : 'none';
 }
 
+function populateWeightSource() {
+  const input = document.getElementById('weightSourceUrl');
+  if (!input || typeof state === 'undefined') return;
+  input.value = state.config?.sheetUrl || '';
+}
+
 function populateWeightColumn() {
+  populateWeightSource();
   const select = document.getElementById('weightColumn');
   if (!select || typeof state === 'undefined') return;
   const headers = Array.isArray(state.headers) ? state.headers : [];
@@ -212,6 +224,7 @@ function populateWeightColumn() {
 function openWeight() {
   if (typeof isAdmin !== 'function' || !isAdmin()) return;
   ensureWeightModal();
+  populateWeightSource();
   populateWeightColumn();
   renderWeightPositions();
   document.getElementById('weightModal').classList.add('open');
