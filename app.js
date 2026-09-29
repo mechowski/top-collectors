@@ -454,6 +454,11 @@ async function loadMainData() {
   );
 
   const byName = new Map(sheets);
+  const firstAvailableSheet = Object.values(byName).find(sheet => Array.isArray(sheet?.headers) && sheet.headers.length);
+  if (firstAvailableSheet) {
+    populateColumns(firstAvailableSheet.headers);
+    if (typeof populateWeightColumn === 'function') populateWeightColumn();
+  }
 
   rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
   if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
