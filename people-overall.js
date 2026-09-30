@@ -218,3 +218,4 @@
   setInterval(() => fetchBonusRows(true).then(render), 15000);
   render();
 })();
+

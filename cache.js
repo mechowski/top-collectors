@@ -60,3 +60,4 @@ function cacheAgeLabel(savedAt) {
   if (minutes < 60) return `${minutes} мин. назад`;
   return `${Math.floor(minutes / 60)} ч. назад`;
 }
+

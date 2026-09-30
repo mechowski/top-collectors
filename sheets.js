@@ -76,7 +76,7 @@ async function fetchCsv(url, sheet) {
 
     if (
       !response.ok ||
-      text.trim().startsWith('<!DOCTYPE') ||
+      /^\s*<(?:!doctype|html)/i.test(text) ||
       text.includes('Sign in')
     ) {
       throw new Error('Не удалось прочитать Google Таблицу.');
@@ -179,7 +179,7 @@ async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
     writeSheetCache(url, name, result);
     return result;
   } catch (error) {
-    if (cached?.data) return cached.data;
+    if (!force && cached?.data) return cached.data;
     throw error;
   }
 }
@@ -233,7 +233,7 @@ async function fetchWholesaleSheet({ force = false } = {}) {
 
     return result;
   } catch (error) {
-    if (cached?.data) return cached.data;
+    if (!force && cached?.data) return cached.data;
     throw error;
   }
 }
@@ -242,3 +242,4 @@ function clearDataCache() {
   clearSheetCache(state.config.sheetUrl);
   clearSheetCache(state.config.wholesaleSheetUrl);
 }
+

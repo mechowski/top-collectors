@@ -87,6 +87,10 @@ function syncConfigInputs() {
 }
 
 function saveConfig() {
+  for (const field of ['sheetUrl', 'wholesaleSheetUrl']) {
+    const value = $(field).value.trim();
+    if (value) { try { sheetId(value); } catch { renderConfigInfo('Неверная ссылка Google Таблицы. Проверьте адрес.'); return false; } }
+  }
   const previousConfig = { ...state.config };
 
   state.config = {
@@ -121,6 +125,7 @@ function saveConfig() {
   startTimer();
   renderConfigInfo('Настройки сохранены.');
   loadAll();
+  return true;
 }
 
 function isAdmin() {
@@ -454,13 +459,19 @@ async function loadMainData() {
   );
 
   const byName = new Map(sheets);
-  const firstAvailableSheet = Object.values(byName).find(sheet => Array.isArray(sheet?.headers) && sheet.headers.length);
+  if (!sheets.some(([, sheet]) => sheet?.headers?.length)) {
+    throw new Error('Не найдены листы с датами за текущий период. Проверьте доступ и названия листов дд.мм.гггг.');
+  }
+  const firstAvailableSheet = [...byName.values()].find(sheet => Array.isArray(sheet?.headers) && sheet.headers.length);
   if (firstAvailableSheet) {
     populateColumns(firstAvailableSheet.headers);
+    for (const key of ['nameCol', 'statusCol', 'grindCol']) {
+      if (validColumn(state.config[key], firstAvailableSheet.headers) < 0) state.config[key] = $(key).value;
+    }
     if (typeof populateWeightColumn === 'function') populateWeightColumn();
   }
 
-  rememberWeightPositions(collectWeightPositions(Object.values(byName).filter(Boolean)));
+  rememberWeightPositions(collectWeightPositions([...byName.values()].filter(Boolean)));
   if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
 
   return Object.fromEntries(
@@ -599,23 +610,6 @@ function renderQuantityData(result) {
 async function loadMainSection() {
   if (!state.config.sheetUrl) return {};
 
-  const todaySheet = await fetchSheet(sheetName(new Date()), { allowEmpty: true });
-
-  if (todaySheet.headers.length) {
-    const columnsAreInvalid = [
-      state.config.nameCol,
-      state.config.statusCol,
-      state.config.grindCol
-    ].some(column => validColumn(column, todaySheet.headers) < 0);
-
-    if (columnsAreInvalid) {
-      populateColumns(todaySheet.headers);
-      state.config.nameCol = $('nameCol').value;
-      state.config.statusCol = $('statusCol').value;
-      state.config.grindCol = $('grindCol').value;
-    }
-  }
-
   const data = await loadMainData();
   renderMainData(data);
   return data;
@@ -632,60 +626,44 @@ async function loadWholesaleSection() {
 async function loadAll() {
   if (state.busy) return;
   state.busy = true;
-
-  setLoading(periods);
-  setLoading(wholesalePeriods);
-  setLoading(fbsPeriods);
+  state.lastError = '';
+  document.dispatchEvent(new Event('dashboard-updated'));
   renderPeriodsLabels();
-
-  const dashboard = {
-    overall: null,
-    main: {},
-    wholesale: {},
-    fbs: {}
-  };
-
+  const dashboard = { overall: null, main: {}, wholesale: {}, fbs: {} };
+  const errors = [];
   try {
-    dashboard.main = await loadMainSection();
-  } catch {
-    renderSectionError(periods);
-  }
-
-  try {
-    const wholesaleResult = await loadWholesaleSection();
-    if (wholesaleResult) {
-      dashboard.wholesale = wholesaleResult.wholesale;
-      dashboard.fbs = wholesaleResult.fbs;
+    if (state.config.sheetUrl) {
+      setLoading(periods);
+      try { dashboard.main = await loadMainSection(); }
+      catch (error) { renderSectionError(periods); errors.push('Сборка ИМ: ' + error.message); }
+    } else {
+      for (const type of PERIOD_TYPES) {
+        $(periods[type].rows).innerHTML = '<div class="empty">Подключите таблицу сборки в админ-панели.</div>';
+        $(periods[type].updated).textContent = 'Источник не подключён';
+      }
     }
-  } catch {
-    renderSectionError(wholesalePeriods);
-    renderSectionError(fbsPeriods);
+    if (state.config.wholesaleSheetUrl) {
+      setLoading(wholesalePeriods); setLoading(fbsPeriods);
+      try { const result = await loadWholesaleSection(); dashboard.wholesale = result.wholesale; dashboard.fbs = result.fbs; }
+      catch (error) { renderSectionError(wholesalePeriods); renderSectionError(fbsPeriods); errors.push('Путевой лист: ' + error.message); }
+    } else {
+      for (const section of [wholesalePeriods, fbsPeriods]) for (const type of PERIOD_TYPES) {
+        $(section[type].rows).innerHTML = '<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';
+        $(section[type].updated).textContent = 'Источник не подключён';
+      }
+    }
+    dashboard.overall = buildOverallStats(dashboard.main, dashboard.wholesale, dashboard.fbs);
+    renderOverallStats(dashboard.overall);
+    if (!errors.length && (Object.keys(dashboard.main).length || Object.keys(dashboard.wholesale).length)) {
+      saveDashboardData(dashboard); state.lastLoadedAt = Date.now();
+    }
+    state.lastError = errors.join(' ');
+    $('error').style.display = errors.length ? 'block' : 'none';
+    $('error').textContent = state.lastError;
+  } finally {
+    state.busy = false;
+    document.dispatchEvent(new Event('dashboard-updated'));
   }
-
-  dashboard.overall = buildOverallStats(
-    dashboard.main,
-    dashboard.wholesale,
-    dashboard.fbs
-  );
-  renderOverallStats(dashboard.overall);
-
-  const hasConfig = Boolean(
-    state.config.sheetUrl || state.config.wholesaleSheetUrl
-  );
-
-  $('error').style.display = hasConfig ? 'none' : 'block';
-  $('error').textContent = hasConfig
-    ? ''
-    : 'Подключите Google Таблицу в админ-панели.';
-
-  if (
-    hasConfig &&
-    (Object.keys(dashboard.main).length || dashboard.wholesale || dashboard.fbs)
-  ) {
-    saveDashboardData(dashboard);
-  }
-
-  state.busy = false;
 }
 
 function startTimer() {
@@ -710,9 +688,17 @@ async function testSheet() {
   $('testBtn').textContent = 'Проверка…';
 
   try {
-    const data = await fetchSheet(sheetName(new Date()), { force: true, allowEmpty: true });
+    let data = null;
+    const candidates = periodDates('month').reverse();
+    for (const date of candidates) {
+      try { const candidate = await fetchSheet(sheetName(date), { force: true, allowEmpty: true });
+        if (candidate.headers.length) { data = candidate; break; }
+      } catch { /* An individual date tab may be absent. */ }
+    }
+    if (!data) throw new Error('Нет доступных листов с датами за текущий месяц.');
     if (data.headers.length) {
       populateColumns(data.headers);
+      populateWeightColumn();
     }
     renderConfigInfo(
       data.headers.length
@@ -721,7 +707,7 @@ async function testSheet() {
     );
   } catch {
     state.config.sheetUrl = previous;
-    renderConfigInfo('Не удалось прочитать текущий лист основной таблицы.');
+    renderConfigInfo('Не удалось прочитать листы за текущий месяц. Проверьте ссылку, доступ по ссылке и названия дд.мм.гггг.');
   } finally {
     $('testBtn').disabled = false;
     $('testBtn').textContent = 'Проверить таблицу';
@@ -768,7 +754,8 @@ function renderConfigInfo(extra = '') {
     }
   };
 
-  $('configInfo').innerHTML = extra || `
+  if (extra) { $('configInfo').textContent = extra; return; }
+  $('configInfo').innerHTML = `
     Основная таблица: <b>${esc(getId(state.config.sheetUrl))}</b><br>
     Путевой лист: <b>${esc(getId(state.config.wholesaleSheetUrl))}</b><br>
     Настройки сохраняются в этом браузере.
@@ -793,3 +780,4 @@ updateWeightButtonVisibility();
 renderCachedDashboard(loadDashboardData());
 startTimer();
 loadAll();
+

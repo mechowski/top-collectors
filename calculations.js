@@ -9,6 +9,7 @@ const GARBAGE_COLLECTOR_NAMES = new Set([
 const FBS_TYPES = new Set(['озон фбс', 'вб фбс', 'яндекс фбс']);
 
 function validColumn(value, headers) {
+  if (value === '' || value === null || value === undefined) return -1;
   const index = Number(value);
   return Number.isInteger(index) && index >= 0 && index < headers.length && headers[index] !== undefined && headers[index] !== ''
     ? index
@@ -53,7 +54,7 @@ function collectMainStats(sheets, config, weights = {}) {
   let totalScore = 0;
 
   const getMultiplier = value => {
-    const key = norm(value).replace(/\s+/g, ' ');
+    const key = typeof weightNorm === 'function' ? weightNorm(value) : norm(value).replace(/\s+/g, ' ');
     const raw = weights && Object.prototype.hasOwnProperty.call(weights, key)
       ? Number(weights[key])
       : 1;
@@ -68,7 +69,7 @@ function collectMainStats(sheets, config, weights = {}) {
 
     for (const row of sheet.rows) {
       const name = String(row[nameIndex] || '').trim();
-      if (!name) continue;
+      if (!name || isGarbageCollectorName(name) || name === '—') continue;
 
       const isAssembled = norm(row[statusIndex]) === 'собран';
       // Помол является частью собранного заказа и считается только вместе со статусом "собран".
@@ -176,3 +177,4 @@ function calcQuantity(rows, start, end) {
     .map(([name, qty]) => ({ name, qty }))
     .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ru'));
 }
+

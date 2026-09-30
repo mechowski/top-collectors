@@ -36,7 +36,8 @@ function loadWeightSettings() {
     weightState.multipliers = {};
   }
 
-  const savedColumn = Number(localStorage.getItem(WEIGHT_COLUMN_KEY));
+  const rawColumn = localStorage.getItem(WEIGHT_COLUMN_KEY);
+  const savedColumn = rawColumn === null ? -1 : Number(rawColumn);
   weightState.columnIndex = Number.isInteger(savedColumn) && savedColumn >= 0 ? savedColumn : -1;
 }
 
@@ -72,6 +73,7 @@ function setWeightMultiplier(position, value) {
   const multiplier = parseWeight(value);
   weightState.multipliers[key] = multiplier;
   saveWeightSettings();
+  if (typeof clearDashboardDataCache === 'function') clearDashboardDataCache();
 }
 
 function collectWeightPositions(sheets) {
@@ -114,7 +116,7 @@ function renderWeightPositions(positions = weightState.positions) {
   rememberWeightPositions(positions);
 
   if (!weightState.positions.length) {
-    container.innerHTML = '<div class="empty">Позиции не найдены. Проверьте столбец «Раздел» в листах сборки ИМ.</div>';
+    container.innerHTML = '<div class="empty">Позиции не найдены. Подключите таблицу сборки ИМ и выберите столбец с позициями.</div>';
     return;
   }
 
@@ -213,8 +215,10 @@ function populateWeightColumn() {
     <option value="${index}" ${index === selected ? 'selected' : ''}>${esc(header || `Столбец ${index + 1}`)}</option>
   `).join('');
   if (selected >= 0) weightState.columnIndex = selected;
+  else { select.insertAdjacentHTML('afterbegin', '<option value="">Выберите столбец</option>'); select.value = ''; }
   select.onchange = () => {
-    saveWeightColumn(Number(select.value));
+    saveWeightColumn(select.value === '' ? -1 : Number(select.value));
+    clearDashboardDataCache();
     weightState.positions = [];
     renderWeightPositions([]);
     if (typeof loadAll === 'function') loadAll();
@@ -236,3 +240,4 @@ function closeWeight() {
 
 loadWeightSettings();
 ensureWeightModal();
+

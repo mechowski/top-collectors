@@ -70,19 +70,7 @@
   }
 
   function applyVisibility() {
-    const titles = [...document.querySelectorAll('.section-title')];
-    const boards = [...document.querySelectorAll('.boards')];
-    const visibility = getVisibilityConfig();
-
-    const setSection = (titleIndex, boardIndex, visible) => {
-      if (titles[titleIndex]) titles[titleIndex].style.display = visible ? '' : 'none';
-      if (boards[boardIndex]) boards[boardIndex].style.display = visible ? '' : 'none';
-    };
-
-    // Первые два .section-title — это общая статистика и общая статистика сборки.
-    setSection(2, 0, visibility.showMain);
-    setSection(3, 1, visibility.showWholesale);
-    setSection(4, 2, visibility.showFbs);
+    document.dispatchEvent(new Event('visibility-updated'));
   }
 
   function ensureVisibilityUi() {
@@ -141,8 +129,10 @@
     if (saveButton && !saveButton.dataset.visibilityWrapped) {
       const originalSave = saveButton.onclick;
       saveButton.onclick = event => {
-        if (typeof originalSave === 'function') originalSave(event);
+        if (typeof originalSave === 'function' && originalSave(event) === false) return false;
         saveVisibilityAfterMainSave();
+        document.dispatchEvent(new Event('config-saved'));
+        return true;
       };
       saveButton.dataset.visibilityWrapped = '1';
     }
@@ -169,3 +159,4 @@
   applyVisibility();
   clean();
 })();
+

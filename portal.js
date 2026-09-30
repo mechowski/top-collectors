@@ -1,0 +1,77 @@
+(() => {
+  const periodNames = {today:'Сегодня',week:'Эта неделя',month:'Этот месяц'};
+  const categoryNames = {summary:'Общий рейтинг',main:'Сборка ИМ',wholesale:'Сборка опта',fbs:'Сборка ФБС'};
+  const $id = id => document.getElementById(id);
+  function setRoute() {
+    const route = location.hash === '#home' ? 'home' : 'collectors';
+    $id('homeView').hidden = route !== 'home';
+    $id('collectorsView').hidden = route !== 'collectors';
+    $id('breadcrumbCurrent').textContent = route === 'home' ? 'Обзор портала' : 'Топ сборщиков';
+    document.querySelectorAll('[data-route]').forEach(el => {el.classList.toggle('active',el.dataset.route===route);if(el.dataset.route===route)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+    document.title = route==='home' ? 'Смена — рабочий портал' : 'Топ сборщиков · Смена';
+  }
+  function setPeriod(period) {
+    if (!Object.hasOwn(periodNames,period)) throw new Error('Неизвестный период');
+    document.body.dataset.period=period;
+    document.querySelectorAll('.period-control button').forEach(el=>{const active=el.dataset.period===period;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));});
+    document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{const active=el.dataset.resultPeriod===period;el.classList.toggle('is-selected',active);el.setAttribute('aria-pressed',String(active));});
+  }
+  function setCategory(category) {
+    if (!Object.hasOwn(categoryNames,category)) throw new Error('Неизвестный раздел');
+    const visibility = {main:state.config.showMain,wholesale:state.config.showWholesale,fbs:state.config.showFbs};
+    if (visibility[category]===false) category='summary';
+    document.body.dataset.category=category;
+    document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==category);
+    document.querySelectorAll('.category-tabs button').forEach(el=>{const active=el.dataset.category===category;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));el.hidden=visibility[el.dataset.category]===false;});
+  }
+  let toastTimer;
+  function toast(message) {
+    let el=$id('portalToast');if(!el){el=document.createElement('div');el.id='portalToast';el.className='toast';el.setAttribute('role','status');document.body.append(el);}
+    el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4000);
+  }
+  function connectionStatus() {
+    const connected=Boolean(state.config.sheetUrl||state.config.wholesaleSheetUrl);
+    $id('connectBanner').hidden=connected;
+    $id('homeConnection').textContent=connected?'Источники настроены':'Таблицы ещё не подключены';
+    const status=$id('syncStatus');status.classList.toggle('loading',state.busy);
+    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Не все данные загружены':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · каждые ${state.config.refreshSec} сек.`:'Ожидание данных';
+    $id('refreshNow').disabled=state.busy;
+    if(!connected){document.querySelectorAll('.overall-number').forEach(el=>el.textContent='—');document.querySelectorAll('.people-overall-stats .empty').forEach(el=>el.textContent='Здесь появится рейтинг после подключения таблиц.');}
+  }
+  window.addEventListener('hashchange',setRoute);
+  document.querySelectorAll('.period-control button').forEach(el=>el.onclick=()=>setPeriod(el.dataset.period));
+  document.querySelectorAll('.category-tabs button').forEach(el=>el.onclick=()=>setCategory(el.dataset.category));
+  document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',`Показать рейтинг: ${periodNames[el.dataset.resultPeriod]}`);el.onclick=()=>setPeriod(el.dataset.resultPeriod);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPeriod(el.dataset.resultPeriod);}};});
+  $id('connectTable').onclick=()=> $id('adminOpen').click();
+  $id('refreshNow').onclick=async()=>{if(!state.config.sheetUrl&&!state.config.wholesaleSheetUrl){$id('adminOpen').click();return;}await loadAll();toast(state.lastError?'Часть данных недоступна. Проверьте подключение.':'Рейтинги обновлены');};
+  document.addEventListener('dashboard-updated',connectionStatus);
+  document.addEventListener('visibility-updated',()=>setCategory(document.body.dataset.category));
+  document.addEventListener('config-saved',()=>{connectionStatus();setCategory(document.body.dataset.category);toast('Настройки сохранены');});
+  $id('portalDate').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+  // Make every original modal dismissible and keyboard-accessible.
+  let previousFocus=null,activeModal=null;
+  const modalObserver=new MutationObserver(()=>{
+    const modals=[...document.querySelectorAll('.modal.open,.people-detail-modal.open')];
+    const modal=modals.at(-1)||null;
+    document.body.style.overflow=modal?'hidden':'';
+    if(modal&&modal!==activeModal){if(!activeModal)previousFocus=document.activeElement;activeModal=modal;modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'Настройки');modal.querySelectorAll('.close,.people-detail-close').forEach(el=>el.setAttribute('aria-label','Закрыть'));modal.querySelector('input:not([readonly]),button,select')?.focus();}
+    else if(!modal&&activeModal){activeModal=null;previousFocus?.focus();}
+  });
+  document.querySelectorAll('.modal,.people-detail-modal').forEach(modal=>{modalObserver.observe(modal,{attributes:true,attributeFilter:['class']});modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open');});});
+  document.addEventListener('keydown',e=>{
+    if(!activeModal)return;
+    if(e.key==='Escape')activeModal.classList.remove('open');
+    if(e.key==='Tab'){
+      const elements=[...activeModal.querySelectorAll('button,input,select,[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);
+      if(!elements.length)return;const first=elements[0],last=elements.at(-1);
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  });
+  setRoute();setPeriod('today');setCategory('summary');connectionStatus();
+  // Browser agents use the same navigation actions as the visible controls.
+  const context=document.modelContext;
+  if(context?.registerTool){
+    const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});
+    try{Promise.resolve(context.registerTool({name:'navigate_collectors',title:'Открыть рейтинг сборщиков',description:'Открыть модуль и выбрать период и раздел без изменения данных.',inputSchema:{type:'object',properties:{period:{type:'string',enum:Object.keys(periodNames)},category:{type:'string',enum:Object.keys(categoryNames)}},required:['period','category'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(!input||!Object.hasOwn(periodNames,input.period)||!Object.hasOwn(categoryNames,input.category))throw new Error('Укажите допустимые период и раздел');location.hash='collectors';setRoute();setPeriod(input.period);setCategory(input.category);return{period:document.body.dataset.period,category:document.body.dataset.category};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}
+  }
+})();

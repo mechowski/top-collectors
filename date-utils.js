@@ -98,3 +98,4 @@ function parseDateMarker(value) {
 
   return valid ? date : null;
 }
+
