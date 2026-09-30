@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const ctx=vm.createContext({Intl,Date,document:{getElementById(){return null;},querySelectorAll(){return[];}},localStorage:{getItem(){return null;}}});
+vm.runInContext(fs.readFileSync('carriers.js','utf8').split("document.addEventListener('DOMContentLoaded'")[0],ctx);
+const run=s=>vm.runInContext(s,ctx);
+run(`var fixture={headers:['Код','**Доставка','Статус'],rows:[['1','Яндекс','Собран'],['1','Яндекс','В работе'],['2','Яндекс','Собран'],['3','integral','Собран'],['3','integral','Собран'],['4','Самовывоз','Собран'],['','Яндекс','Собран']]};`);
+assert.equal(run('calculateCarriers(fixture)[0].total'),2);
+assert.equal(run('calculateCarriers(fixture)[0].assembled'),1);
+assert.equal(run('calculateCarriers(fixture)[0].percent'),50);
+assert.equal(run('calculateCarriers(fixture)[1].total'),1);
+assert.equal(run('calculateCarriers(fixture)[1].percent'),100);
+assert.equal(run("calculateCarriers({headers:['Код','Доставка','Статус'],rows:[]})[0].total"),0);
+assert.throws(()=>run('calculateCarriers({headers:[],rows:[]})'));
+assert.equal(run("carrierToday(new Date('2026-09-30T21:00:00Z'))"),'01.10.2026');
+assert.equal(run("carrierCountdown(CARRIERS[0],new Date('2026-09-30T12:59:00Z')).text"),'До контрольного времени 00:01:00');
+assert.equal(run("carrierCountdown(CARRIERS[0],new Date('2026-09-30T13:00:00Z')).late"),true);
+assert.equal(run("carrierCountdown(CARRIERS[1],new Date('2026-09-30T14:00:00Z')).text"),'До контрольного времени 01:00:00');
+console.log('PASS: unique orders, partial assembly, carrier filtering, starred headers, empty/missing columns, Moscow day rollover and deadline boundaries.');

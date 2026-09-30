@@ -447,6 +447,7 @@ async function loadMainData() {
     }
   }
 
+  uniqueDates.set(carrierToday(), null);
   const entries = [...uniqueDates.keys()];
   const sheets = await Promise.all(
     entries.map(async name => {
@@ -459,6 +460,7 @@ async function loadMainData() {
   );
 
   const byName = new Map(sheets);
+  updateCarrierData(byName.get(carrierToday()), state.config);
   if (!sheets.some(([, sheet]) => sheet?.headers?.length)) {
     throw new Error('Не найдены листы с датами за текущий период. Проверьте доступ и названия листов дд.мм.гггг.');
   }
@@ -635,8 +637,9 @@ async function loadAll() {
     if (state.config.sheetUrl) {
       setLoading(periods);
       try { dashboard.main = await loadMainSection(); }
-      catch (error) { renderSectionError(periods); errors.push('Сборка ИМ: ' + error.message); }
+      catch (error) { updateCarrierData(null, state.config); renderSectionError(periods); errors.push('Сборка ИМ: ' + error.message); }
     } else {
+      updateCarrierData(null, state.config);
       for (const type of PERIOD_TYPES) {
         $(periods[type].rows).innerHTML = '<div class="empty">Подключите таблицу сборки в админ-панели.</div>';
         $(periods[type].updated).textContent = 'Источник не подключён';
