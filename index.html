@@ -6,7 +6,8 @@
   <title>Смена — рабочий портал</title>
 <meta name="description" content="Рабочий портал команды. Рейтинги сборщиков, статистика и подключение Google Таблиц.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f5bff'/%3E%3Cpath d='M8 10h16v4H12v4h12v4H8z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body data-period="today" data-category="summary">
 <a class="skip-link" href="#workspace">К содержимому</a>
@@ -17,7 +18,7 @@
   <div class="sidebar-bottom"><span class="workspace-avatar">С</span><div>Рабочее пространство<small>Инструменты команды</small></div></div>
 </aside>
 <div class="portal-shell" id="workspace">
-<header class="topbar"><div class="breadcrumb">Рабочее пространство <span>/</span> <b id="breadcrumbCurrent">Топ сборщиков</b></div><time id="portalDate"></time></header>
+<header class="topbar"><div class="breadcrumb">Рабочее пространство <span>/</span> <b id="breadcrumbCurrent">Топ сборщиков</b></div><div class="topbar-actions"><time id="portalDate"></time><button class="secondary theme-toggle" id="themeToggle" type="button" aria-pressed="true">Светлая тема</button></div></header>
 <section id="homeView" class="home-view" hidden>
   <div class="eyebrow">ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО</div><h1>Всё начинается со смены.</h1><p class="page-description">Инструменты команды — в одном месте.</p>
   <div class="home-section-heading"><h2>Модули портала</h2><span>01 модуль</span></div>
