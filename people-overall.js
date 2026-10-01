@@ -165,6 +165,7 @@
   function renderDetail(name) {
     ensureModal(); document.getElementById('peopleDetailName').textContent = name;
     document.getElementById('peopleDetailPeriods').innerHTML = Object.entries(periods).map(([key, period]) => {
+      if(state.loadedPeriod!==key)return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label}</div><p class="hint">Выберите этот период для загрузки статистики.</p></div>`;
       const person = collect(key).find(item => item.name === name) || { main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0, bonus: 0, total: 0 };
       return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label} · ${sheetName(selectedRange(key).start)} — ${sheetName(selectedRange(key).end)}</div><div class="people-detail-grid"><div><span>Сборка ИМ</span><b>${person.main.points.toLocaleString('ru-RU')}</b></div><div><span>Собрано</span><b>${person.main.assembled.toLocaleString('ru-RU')}</b></div><div><span>Помол</span><b>${person.main.grinds.toLocaleString('ru-RU')}</b></div><div><span>Опт</span><b>${person.wholesale.toLocaleString('ru-RU')}</b></div><div><span>ФБС</span><b>${person.fbs.toLocaleString('ru-RU')}</b></div><div class="people-detail-total"><span>Итого баллов</span><b>${person.total.toLocaleString('ru-RU')}</b></div></div></div>`;
     }).join('');
@@ -206,6 +207,7 @@
   }
 
   ensureModal(); ensureBonusAdmin(); fetchBonusRows(true).then(render);
+  document.addEventListener('dashboard-updated',()=>{render();const modal=document.getElementById('peopleDetailModal');if(modal?.classList.contains('open'))renderDetail(document.getElementById('peopleDetailName').textContent);});
   const observer = new MutationObserver(render);
   ['rowsToday','rowsWeek','rowsMonth','wholesaleRowsToday','wholesaleRowsWeek','wholesaleRowsMonth','fbsRowsToday','fbsRowsWeek','fbsRowsMonth'].forEach(id => { const element = document.getElementById(id); if (element) observer.observe(element, { childList: true, subtree: true }); });
   setInterval(() => fetchBonusRows(true).then(render), 15000);

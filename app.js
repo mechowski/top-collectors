@@ -373,7 +373,7 @@ function renderOverallStats(stats) {
   };
 
   for (const type of PERIOD_TYPES) {
-    const data = stats?.[type] || { score: 0 };
+    const data = stats?.[type];
     const element = $(sections[type]);
     if (!element) continue;
 
@@ -385,7 +385,7 @@ function renderOverallStats(stats) {
 
     element.innerHTML = `
       <div class="overall-period-title">${periodTitle}</div>
-      <div class="overall-number">${Number(data.score || 0).toLocaleString('ru-RU')}</div>
+      <div class="overall-number">${data ? Number(data.score || 0).toLocaleString('ru-RU') : '—'}</div>
       <div class="overall-label">общие баллы</div>
     `;
   }
@@ -443,7 +443,7 @@ async function loadMainData() {
   const dateSets = {};
   const uniqueDates = new Map();
 
-  for (const type of PERIOD_TYPES) {
+  for (const type of activePeriodTypes()) {
     dateSets[type] = periodDates(type);
     for (const date of dateSets[type]) {
       uniqueDates.set(sheetName(date), date);
@@ -476,11 +476,12 @@ async function loadMainData() {
     if (typeof populateWeightColumn === 'function') populateWeightColumn();
   }
 
+  if(typeof noteMainDates==='function')noteMainDates(sheets.filter(([,sheet])=>sheet?.rows?.length).map(([name])=>name));
   rememberWeightPositions(collectWeightPositions([...byName.values()].filter(Boolean)));
   if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
 
   return Object.fromEntries(
-    PERIOD_TYPES.map(type => {
+    activePeriodTypes().map(type => {
       const available = dateSets[type]
         .map(date => byName.get(sheetName(date)))
         .filter(Boolean);
@@ -514,26 +515,38 @@ function resolveWholesaleColumns(headers) {
 async function loadWholesaleData() {
   if (!state.config.wholesaleSheetUrl) return null;
 
-  const sheet = await fetchWholesaleSheet();
-  state.wholesaleSheetCache = sheet;
-  populateWholesaleColumns(sheet.headers);
-  populateFbsConfig(sheet.headers);
-
-  const { nameIndex, qtyIndex, typeIndex } = resolveWholesaleColumns(sheet.headers);
-  const rows = rowsByDates(sheet.rows, nameIndex, qtyIndex, { typeIndex, fbs: false });
-  const fbsRows = rowsByDates(sheet.rows, nameIndex, qtyIndex, { typeIndex, fbs: true });
+  const range=wholesalePeriod(activePeriodTypes()[0]),names=wholesaleSheetNames(range);
+  const sheets=await Promise.all(names.map(async name=>{try{return {name,sheet:await fetchWholesaleSheet({name})};}catch(error){return {name,error};}}));
+  const available=sheets.filter(item=>item.sheet);
+  if(!available.length)throw new Error('Нет доступных месячных путевых листов.');
+  const sheet=available[0].sheet;
+  state.wholesaleSheetCache=sheet;
+  populateWholesaleColumns(sheet.headers);populateFbsConfig(sheet.headers);
+  const parsed=[];
+  for(const {sheet:part} of available){
+    const {nameIndex,qtyIndex,typeIndex}=resolveWholesaleColumns(part.headers);
+    parsed.push({name:available.find(item=>item.sheet===part).name,wholesale:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:false}),fbs:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:true})});
+  }
+  const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
+  const allRows=[...rows,...fbsRows];
+  state.wholesaleMissing=sheets.filter(item=>!item.sheet).filter(item=>{
+    const relevant=dates(range.start,range.end).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name);
+    if(!relevant.length)return false;
+    return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
+  }).map(item=>item.name);
+  if(typeof noteWaybillDates==='function')noteWaybillDates([...rows,...fbsRows]);
   const wholesale = {};
   const fbs = {};
 
-  for (const type of PERIOD_TYPES) {
+  for (const type of activePeriodTypes()) {
     const period = wholesalePeriod(type);
     wholesale[type] = {
       data: calcQuantity(rows, period.start, period.end),
-      loaded: rows.length > 0
+      loaded: rows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
     fbs[type] = {
       data: calcQuantity(fbsRows, period.start, period.end),
-      loaded: fbsRows.length > 0
+      loaded: fbsRows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
   }
 
@@ -561,6 +574,7 @@ function buildOverallStats(main, wholesale, fbs) {
   const result = {};
 
   for (const type of PERIOD_TYPES) {
+    if(!main?.[type]&&!wholesale?.[type]&&!fbs?.[type])continue;
     const mainData = main?.[type]?.data || [];
     const mainScore = mainData.reduce(
       (sum, item) => sum + (Number(item.score) || 0),
@@ -588,6 +602,7 @@ function renderSectionError(sectionMap) {
 function renderMainData(data) {
   for (const type of PERIOD_TYPES) {
     const result = data[type];
+    if(!result){clearUnloadedPeriod(periods,type);continue;}
     renderMain(type, result.data, result.loaded);
     setDot(periods, type, result.loaded === 0);
   }
@@ -595,6 +610,7 @@ function renderMainData(data) {
 
 function renderQuantityData(result) {
   for (const type of PERIOD_TYPES) {
+    if(!result.wholesale[type]){clearUnloadedPeriod(wholesalePeriods,type);clearUnloadedPeriod(fbsPeriods,type);continue;}
     renderQuantityPeriod(
       type,
       result.wholesale[type].data,
@@ -632,9 +648,17 @@ async function loadWholesaleSection() {
 async function loadAll() {
   if (state.busy) { state.reloadRequested = true; return; }
   state.busy = true;
+  state.requestType=activePeriodType();
   state.lastError = '';
+  state.wholesaleMissing=[];
   document.dispatchEvent(new Event('dashboard-updated'));
   renderPeriodsLabels();
+  state.loadedPeriod=null;
+  const requestKey=sheetName(selectedPeriod.anchor)+':'+state.requestType;
+  if(state.displaySelectionKey!==requestKey){
+    for(const map of [periods,wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES)clearUnloadedPeriod(map,type);
+    renderOverallStats(null);
+  }
   const dashboard = { overall: null, main: {}, wholesale: {}, fbs: {} };
   const errors = [];
   try {
@@ -652,7 +676,7 @@ async function loadAll() {
     if (state.config.wholesaleSheetUrl) {
       setLoading(wholesalePeriods); setLoading(fbsPeriods);
       try { const result = await loadWholesaleSection(); dashboard.wholesale = result.wholesale; dashboard.fbs = result.fbs; }
-      catch (error) { renderSectionError(wholesalePeriods); renderSectionError(fbsPeriods); errors.push(selectedWholesaleName() + ': ' + error.message); }
+      catch (error) { renderSectionError(wholesalePeriods); renderSectionError(fbsPeriods); errors.push('Путевые листы: ' + error.message); }
     } else {
       for (const section of [wholesalePeriods, fbsPeriods]) for (const type of PERIOD_TYPES) {
         $(section[type].rows).innerHTML = '<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';
@@ -660,8 +684,11 @@ async function loadAll() {
       }
     }
     state.dashboard = dashboard;
+    state.loadedPeriod=state.requestType;
+    state.displaySelectionKey=requestKey;
     dashboard.overall = buildOverallStats(dashboard.main, dashboard.wholesale, dashboard.fbs);
     renderOverallStats(dashboard.overall);
+    if(state.wholesaleMissing?.length)errors.push('Недоступна часть диапазона: '+state.wholesaleMissing.join(', '));
     if (!errors.length && (Object.keys(dashboard.main).length || Object.keys(dashboard.wholesale).length)) {
       saveDashboardData(dashboard); state.lastLoadedAt = Date.now();
     }
@@ -670,6 +697,7 @@ async function loadAll() {
     $('error').textContent = state.lastError;
   } finally {
     state.busy = false;
+    state.requestType=null;
     if (state.reloadRequested) { state.reloadRequested = false; queueMicrotask(loadAll); }
     document.dispatchEvent(new Event('dashboard-updated'));
   }
@@ -769,6 +797,20 @@ function renderConfigInfo(extra = '') {
     Путевой лист: <b>${esc(getId(state.config.wholesaleSheetUrl))}</b><br>
     Настройки сохраняются в этом браузере.
   `;
+}
+
+function clearUnloadedPeriod(map,type){
+  $(map[type].rows).innerHTML='<div class="empty">Выберите этот период для загрузки.</div>';
+  $(map[type].updated).textContent='Не загружено';$(map[type].total).textContent='';
+}
+
+function mergeWaybillRows(parts,key){
+  const byDate=new Map();
+  for(const part of parts)for(const row of part[key]){
+    const date=sheetName(row.date);if(!byDate.has(date))byDate.set(date,new Map());
+    const sources=byDate.get(date);if(!sources.has(part.name))sources.set(part.name,[]);sources.get(part.name).push(row);
+  }
+  return [...byDate.entries()].flatMap(([date,sources])=>sources.get(`Путевой лист ${MONTH_NAMES[parseDateMarker(date).getMonth()]}`)||[...sources.values()][0]);
 }
 
 $('adminOpen').onclick = openAdmin;

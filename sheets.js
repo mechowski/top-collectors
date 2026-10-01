@@ -63,12 +63,12 @@ function parseCsv(text) {
   return rows;
 }
 
-async function fetchCsv(url, sheet) {
+async function fetchCsv(url, sheet, query = '') {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const response = await fetch(csvUrl(url, sheet), {
+    const response = await fetch(csvUrl(url, sheet) + (query ? '&tq=' + encodeURIComponent(query) : ''), {
       cache: 'no-store',
       signal: controller.signal
     });
@@ -79,7 +79,7 @@ async function fetchCsv(url, sheet) {
       /^\s*<(?:!doctype|html)/i.test(text) ||
       text.includes('Sign in')
     ) {
-      throw new Error('Не удалось прочитать Google Таблицу.');
+      const error=new Error('Не удалось прочитать Google Таблицу.');error.status=response.status;throw error;
     }
 
     return text;
@@ -184,32 +184,32 @@ async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
   }
 }
 
-function wholesaleCacheKey(url) {
-  return `${SHEET_CACHE_PREFIX}${sheetId(url)}:${selectedWholesaleName()}`;
+function wholesaleCacheKey(url, name = selectedWholesaleName()) {
+  return `${SHEET_CACHE_PREFIX}${sheetId(url)}:${name}`;
 }
 
-function readWholesaleCache(url) {
+function readWholesaleCache(url, name = selectedWholesaleName()) {
   if (!url) return null;
 
-  const cached = readStorageJson(wholesaleCacheKey(url));
+  const cached = readStorageJson(wholesaleCacheKey(url, name));
   if (!cached || !cached.data || !Array.isArray(cached.data.rows)) return null;
 
   return {
     data: cached.data,
-    fresh: Date.now() - Number(cached.savedAt) < WHOLESALE_CACHE_TTL
+    fresh: Date.now() - Number(cached.savedAt) < (name===`Путевой лист ${MONTH_NAMES[moscowDate().getMonth()]}`?WHOLESALE_CACHE_TTL:SHEET_CACHE_TTL)
   };
 }
 
-async function fetchWholesaleSheet({ force = false } = {}) {
+async function fetchWholesaleSheet({ force = false, name = selectedWholesaleName() } = {}) {
   const url = state.config.wholesaleSheetUrl;
   if (!url) throw new Error('empty-url');
 
-  const cached = readWholesaleCache(url);
+  const cached = readWholesaleCache(url, name);
 
   if (!force && cached?.fresh) return cached.data;
 
   try {
-    const rows = parseCsv(await fetchCsv(url, selectedWholesaleName()));
+    const rows = parseCsv(await fetchCsv(url, name));
     if (!rows.length) throw new Error('empty');
 
     const headerIndex = rows.findIndex(row => {
@@ -226,7 +226,7 @@ async function fetchWholesaleSheet({ force = false } = {}) {
       rows: rows.slice(headerRow + 1)
     };
 
-    writeStorageJson(wholesaleCacheKey(url), {
+    writeStorageJson(wholesaleCacheKey(url, name), {
       savedAt: Date.now(),
       data: result
     });

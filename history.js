@@ -1,31 +1,65 @@
+const availableDates={main:new Set(),waybill:new Set()};
+let availabilitySource='';
+function ensureAvailabilitySources(){const key=JSON.stringify([state.config.sheetUrl,state.config.wholesaleSheetUrl]);if(key!==availabilitySource){availableDates.main.clear();availableDates.waybill.clear();availabilitySource=key;}}
+function noteMainDates(names){ensureAvailabilitySources();for(const name of names)availableDates.main.add(name);}
+function noteWaybillDates(rows){ensureAvailabilitySources();for(const row of rows)availableDates.waybill.add(sheetName(row.date));}
+function calendarRangeAvailable(anchor,type){
+  const saved=selectedPeriod.anchor;selectedPeriod.anchor=anchor;
+  const main=selectedRange(type),wholesale=wholesalePeriod(type);selectedPeriod.anchor=saved;
+  const category=document.body.dataset.category;
+  return (category!=='wholesale'&&category!=='fbs'&&dates(main.start,main.end).some(d=>availableDates.main.has(sheetName(d))))||
+    (category!=='main'&&dates(wholesale.start,wholesale.end).some(d=>availableDates.waybill.has(sheetName(d))));
+}
+async function inspectCalendarMonth(year,month){
+  ensureAvailabilitySources();
+  const cacheKey=`smenaCalendarV2:${state.config.sheetUrl}:${state.config.wholesaleSheetUrl}:${state.config.wholesaleNameCol}:${year}:${month}`;
+  try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(c&&Date.now()-c.time<(c.uncertain?60000:3600000)){noteMainDates(c.main);for(const name of c.waybill)availableDates.waybill.add(name);return c;}}catch{}
+  const result={main:[],waybill:[],time:Date.now(),uncertain:false};
+  const tasks=[];let blockedMain=false,blockedWaybill=false;
+  const first=new Date(year,month,1),last=new Date(year,month+1,0),today=moscowDate();
+  if(state.config.sheetUrl)for(const d of dates(first,last)){if(d>today)continue;const name=sheetName(d);tasks.push(async()=>{
+    if(blockedMain)return;
+    try{const rows=parseCsv(await fetchCsv(state.config.sheetUrl,name,'select A where A is not null limit 1'));if(rows.length>1)result.main.push(name);}catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedMain=true;}
+  });}
+  if(state.config.wholesaleSheetUrl){
+    const names=[`Путевой лист ${MONTH_NAMES[month]}`,`Путевой лист ${MONTH_NAMES[(month+1)%12]}`];
+    const index=Number(state.config.wholesaleNameCol)||0;let col='';for(let n=index+1;n;n=Math.floor((n-1)/26))col=String.fromCharCode(65+(n-1)%26)+col;
+    for(const name of names)tasks.push(async()=>{
+      if(blockedWaybill)return;
+      try{const csv=await fetchCsv(state.config.wholesaleSheetUrl,name,`select ${col} where ${col} matches '[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}'`);
+        for(const row of parseCsv(csv)){const d=parseDateMarker(row[0]);if(d&&d.getFullYear()===year||d&&d.getFullYear()===year+1&&month===11)result.waybill.push(sheetName(d));}
+      }catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedWaybill=true;}
+    });
+  }
+  let cursor=0;await Promise.all(Array.from({length:4},async()=>{while(cursor<tasks.length){const task=tasks[cursor++];await task();}}));
+  noteMainDates(result.main);for(const name of result.waybill)availableDates.waybill.add(name);
+  try{localStorage.setItem(cacheKey,JSON.stringify(result));}catch{}
+  return result;
+}
 (() => {
-  const month=document.getElementById('historyMonth'),year=document.getElementById('historyYear'),day=document.getElementById('historyDay'),week=document.getElementById('historyWeek');
-  month.innerHTML=MONTH_NAMES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
-  const now=moscowDate();year.innerHTML=Array.from({length:11},(_,i)=>now.getFullYear()-i).map(y=>`<option value="${y}">${y}</option>`).join('');
-  month.value=String(selectedPeriod.anchor.getMonth());year.value=String(selectedPeriod.anchor.getFullYear());
-  function sync(){
-    const d=selectedPeriod.anchor,first=new Date(d.getFullYear(),d.getMonth(),1),last=selectedRange('month').end;
-    day.innerHTML=dates(first,last).map(d=>`<option value="${d.getDate()}">${sheetName(d)}</option>`).join('');day.value=String(d.getDate());
-    const weeks=[];for(const date of dates(first,last)){if(date.getDate()===1||date.getDay()===1){const end=new Date(date);end.setDate(date.getDate()+((7-date.getDay())%7));weeks.push({start:date,end:end>last?last:end});}}
-    week.innerHTML=weeks.map(w=>`<option value="${w.start.getDate()}">${sheetName(w.start)} — ${sheetName(w.end)}</option>`).join('');
-    const current=weeks.find(w=>d>=w.start&&d<=w.end);if(current)week.value=String(current.start.getDate());
-    document.getElementById('selectedWholesaleName').textContent=selectedWholesaleName();showSelectors();
+  const pop=document.getElementById('calendarPopover'),open=document.getElementById('calendarOpen'),body=document.getElementById('calendarBody');let view=new Date(selectedPeriod.anchor),checking=false,sequence=0;
+  function label(){
+    const type=activePeriodType(),im=selectedRange(type),wh=wholesalePeriod(type);
+    document.getElementById('calendarSelection').textContent=type==='month'?`${MONTH_NAMES[selectedPeriod.anchor.getMonth()]} ${selectedPeriod.anchor.getFullYear()}`:type==='week'?`${sheetName(im.start)} — ${sheetName(im.end)}`:sheetName(im.start);
+    document.getElementById('periodExplanation').textContent=`ИМ: ${sheetName(im.start)} — ${sheetName(im.end)} · Опт и ФБС: ${sheetName(wh.start)} — ${sheetName(wh.end)} (рабочий период)`;
   }
-  function showSelectors(){const type=document.body.dataset.period;document.getElementById('historyDayLabel').hidden=type!=='today';document.getElementById('historyWeekLabel').hidden=type!=='week';}
-  function changed(){
-    clearDashboardDataCache();state.wholesaleSheetCache=null;
-    for(const map of [periods,wholesalePeriods,fbsPeriods])for(const p of PERIOD_TYPES){document.getElementById(map[p].rows).innerHTML='<div class="empty">Загрузка выбранного периода…</div>';}
-    renderOverallStats(null);state.dashboard=null;state.lastLoadedAt=null;
-    sync();loadAll();
+  function close(){pop.hidden=true;open.setAttribute('aria-expanded','false');open.focus();}
+  function choose(date){if(state.busy)return;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();close();loadAll();}
+  function render(){
+    label();document.getElementById('calendarTitle').textContent=`${MONTH_NAMES[view.getMonth()]} ${view.getFullYear()}`;body.replaceChildren();
+    const type=activePeriodType(),first=new Date(view.getFullYear(),view.getMonth(),1),last=new Date(view.getFullYear(),view.getMonth()+1,0);
+    const add=(text,date,className='')=>{const b=document.createElement('button');b.type='button';b.className=`calendar-cell ${className}`;b.textContent=text;b.disabled=checking||state.busy||!calendarRangeAvailable(date,type);b.setAttribute('aria-label',type==='today'?sheetName(date):text);const chosen=type==='month'?date.getFullYear()===selectedPeriod.anchor.getFullYear()&&date.getMonth()===selectedPeriod.anchor.getMonth():type==='week'?date>=selectedRange('week').start&&date<=selectedRange('week').end:sheetName(date)===sheetName(selectedPeriod.anchor);if(chosen){b.classList.add('selected');b.setAttribute('aria-pressed','true');}b.onclick=()=>choose(date);body.append(b);};
+    if(type==='month'){body.className='calendar-month-choice';if(calendarRangeAvailable(first,type))add(`Выбрать ${MONTH_NAMES[view.getMonth()]} ${view.getFullYear()}`,first);else body.textContent=checking?'Проверяем наличие данных…':'Нет подтверждённых данных за этот месяц.';return;}
+    if(type==='week'){body.className='calendar-week-list';for(const d of dates(first,last)){if(d.getDate()!==1&&d.getDay()!==1)continue;const saved=selectedPeriod.anchor;selectedPeriod.anchor=d;const r=selectedRange('week');selectedPeriod.anchor=saved;if(calendarRangeAvailable(d,type))add(`${sheetName(r.start)} — ${sheetName(r.end)}`,d);}if(!body.children.length)body.textContent=checking?'Проверяем наличие данных…':'Нет подтверждённых недель с данными.';return;}
+    body.className='calendar-days';for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='calendar-weekday';el.textContent=name;body.append(el);}for(let i=0;i<(first.getDay()+6)%7;i++)body.append(document.createElement('span'));
+    for(const d of dates(first,last))add(String(d.getDate()),d,sheetName(d)===sheetName(moscowDate())?'is-today':'');
   }
-  function changeMonth(){
-    const today=moscowDate(),y=Number(year.value),m=Number(month.value);
-    selectedPeriod.anchor=new Date(y,m,y===today.getFullYear()&&m===today.getMonth()?today.getDate():1);changed();
-  }
-  month.onchange=changeMonth;year.onchange=changeMonth;
-  day.onchange=()=>{selectedPeriod.anchor.setDate(Number(day.value));changed();};
-  week.onchange=()=>{selectedPeriod.anchor.setDate(Number(week.value));changed();};
-  document.addEventListener('period-selected',showSelectors);
-  document.addEventListener('dashboard-updated',()=>{for(const el of [month,year,day,week])el.disabled=state.busy;});
-  sync();
+  async function inspect(){const id=++sequence;checking=true;document.getElementById('calendarPrev').disabled=true;document.getElementById('calendarNext').disabled=true;document.getElementById('calendarStatus').textContent='Проверка доступных дат без загрузки статистики…';render();const result=await inspectCalendarMonth(view.getFullYear(),view.getMonth());if(id!==sequence)return;checking=false;document.getElementById('calendarPrev').disabled=false;document.getElementById('calendarNext').disabled=false;document.getElementById('calendarStatus').textContent=result.uncertain?'Доступные даты отмечены. Часть листов отсутствует или недоступна.':'Доступны только периоды с данными.';render();}
+  open.onclick=()=>{if(!pop.hidden){close();return;}pop.hidden=false;open.setAttribute('aria-expanded','true');view=new Date(selectedPeriod.anchor);inspect();};
+  document.getElementById('calendarPrev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);inspect();};document.getElementById('calendarNext').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);inspect();};
+  document.getElementById('calendarToday').onclick=()=>choose(moscowDate());
+  document.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('.calendar-picker'))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close();});
+  document.addEventListener('period-selected',()=>{label();if(!pop.hidden)render();state.dashboard=null;state.loadedPeriod=null;if(state.busy)state.reloadRequested=true;else loadAll();});
+  document.addEventListener('dashboard-updated',()=>{open.disabled=state.busy;document.querySelectorAll('.period-control button').forEach(b=>b.disabled=state.busy);label();if(!pop.hidden)render();});
+  label();
 })();

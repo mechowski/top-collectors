@@ -22,15 +22,15 @@ function exportStatsSheets(scope,category,type) {
   const definitions={summary:{name:'Общий рейтинг',root:`peopleOverall${type[0].toUpperCase()+type.slice(1)}`,row:'.people-overall-row',headers:['Место','Сотрудник','Общие баллы с корректировками','Доля, %']},main:{name:'ИМ',root:periods[type].rows,row:'.row',headers:['Место','Сотрудник','Собрано','Помол','Баллы с весами']},wholesale:{name:'Опт',root:wholesalePeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']},fbs:{name:'ФБС',root:fbsPeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']}};
   const number=text=>Number(String(text).replace(/[\s\u00a0%]/g,'').replace(',','.'));
   return (scope==='all'?Object.keys(definitions):[category]).map(key=>{
-    const d=definitions[key],records=[...document.querySelectorAll(`#${d.root} ${d.row}`)].map((row,index)=>[index+1,...[...row.children].slice(1).map((cell,c)=>c===0?cell.textContent.trim():number(cell.textContent))]);
-    return {name:d.name,rows:[[d.name],['Период',`${sheetName(range.start)} — ${sheetName(range.end)}`],['Обновлено (МСК)',updated],[],d.headers,...(records.length?records:[['Нет данных за выбранный период']])]};
+    const d=definitions[key],actual=key==='wholesale'||key==='fbs'?wholesalePeriod(type):range,records=[...document.querySelectorAll(`#${d.root} ${d.row}`)].map((row,index)=>[index+1,...[...row.children].slice(1).map((cell,c)=>c===0?cell.textContent.trim():number(cell.textContent))]);
+    return {name:d.name,rows:[[d.name],['Период',`${sheetName(actual.start)} — ${sheetName(actual.end)}`],['Обновлено (МСК)',updated],[],d.headers,...(records.length?records:[['Нет данных за выбранный период']])]};
   });
 }
 (() => {
   const button=document.getElementById('downloadStats');
-  function sync(){button.disabled=state.busy||!state.dashboard||!(state.config.sheetUrl||state.config.wholesaleSheetUrl)||Boolean(state.lastError);button.title=button.disabled?'Дождитесь успешной загрузки выбранного периода':'';}
+  function sync(){button.disabled=state.busy||!state.dashboard||state.loadedPeriod!==activePeriodType()||!(state.config.sheetUrl||state.config.wholesaleSheetUrl)||Boolean(state.lastError);button.title=button.disabled?'Дождитесь успешной загрузки выбранного периода':'';}
   button.onclick=()=>{
-    if(state.busy||!state.dashboard||state.lastError)return;
+    if(state.busy||!state.dashboard||state.loadedPeriod!==activePeriodType()||state.lastError)return;
     const type=document.body.dataset.period,category=document.body.dataset.category;
     const sheets=exportStatsSheets(document.getElementById('exportScope').value,category,type);
     const blob=new Blob([xlsxWorkbook(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');

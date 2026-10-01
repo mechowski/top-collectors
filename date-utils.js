@@ -61,7 +61,23 @@ function secondWorkdayOfMonth(year, month) {
   }
 }
 
-function wholesalePeriod(type) { return selectedRange(type); }
+function wholesalePeriod(type) {
+  const d=selectedPeriod.anchor;
+  if(type==='today'){const next=nextWorkday(d);return {start:next,end:next};}
+  if(type==='week'){
+    const monday=new Date(d);monday.setDate(d.getDate()-(d.getDay()+6)%7);
+    const end=new Date(monday);end.setDate(monday.getDate()+7);
+    return {start:nextWorkday(monday),end};
+  }
+  return {start:secondWorkdayOfMonth(d.getFullYear(),d.getMonth()),end:firstWorkdayOfMonth(d.getFullYear(),d.getMonth()+1)};
+}
+function activePeriodType(){ return typeof document!=='undefined'&&document.body?.dataset?.period||'today'; }
+function activePeriodTypes(){ return [typeof state!=='undefined'&&state.requestType||activePeriodType()]; }
+function wholesaleSheetNames(range){
+  const names=[];
+  for(let d=new Date(range.start.getFullYear(),range.start.getMonth(),1);d<=range.end;d.setMonth(d.getMonth()+1))names.push(`Путевой лист ${MONTH_NAMES[d.getMonth()]}`);
+  return [...new Set([selectedWholesaleName(),...names])];
+}
 
 function parseDateMarker(value) {
   const text = String(value ?? '').trim();
