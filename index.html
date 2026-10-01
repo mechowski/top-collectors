@@ -26,13 +26,13 @@
   <p class="home-note">Здесь будут собраны рабочие инструменты вашего портала.</p>
 </section>
 <main class="container" id="collectorsView">
-  <div class="page-heading"><div><div class="eyebrow">МОДУЛЬ 01 · РЕЗУЛЬТАТЫ КОМАНДЫ</div><h1>Топ сборщиков</h1><p class="page-description">Вклад каждого. Результат всей команды.</p></div><div class="header-actions"><div class="refresh-controls"><button class="secondary" id="refreshNow" type="button">Обновить</button><div class="sync-status" id="syncStatus" role="status">Таблицы не подключены</div></div><details class="settings-menu" id="settingsMenu"><summary aria-label="Открыть настройки">Настройки</summary><div class="settings-menu-panel"><button class="secondary" id="weightOpen" type="button" style="display:none">Вес</button><button id="adminOpen" type="button">Админ-панель</button></div></details></div></div>
+
   <div class="connect-banner" id="connectBanner"><div class="connect-symbol">▤</div><div><strong>Подключите данные команды</strong><p>Добавьте Google Таблицы и выберите столбцы в админ-панели.</p></div><button class="secondary" id="connectTable">Подключить таблицы</button></div>
   <div class="dashboard-layout"><div class="dashboard-primary">
 <div class="period-context"><span id="periodMode" role="status" aria-live="polite"></span><button class="secondary" id="resetPeriod" type="button">Вернуться к текущим данным</button></div>
-  <div id="error" class="error" role="status"></div><p id="ratingNotice" class="source-note" hidden role="status"></p>
+  <div id="error" class="error" role="status"></div>
 
-  <h2 class="section-title">Результаты сборки</h2>
+  <div class="results-heading"><h1 class="section-title">Результаты сборки</h1><div class="header-actions"><div class="refresh-controls"><button class="secondary" id="refreshNow" type="button">Обновить</button><div class="sync-status" id="syncStatus" role="status">Таблицы не подключены</div><details class="data-quality" id="dataQuality" hidden><summary>Неполные данные</summary><p id="ratingNotice" role="status"></p></details></div><details class="settings-menu" id="settingsMenu"><summary aria-label="Открыть настройки">Настройки</summary><div class="settings-menu-panel"><button class="secondary" id="weightOpen" type="button" style="display:none">Вес</button><button id="adminOpen" type="button">Админ-панель</button></div></details></div></div>
   <section class="overall-stats" aria-label="Результаты и выбор периода">
     <div data-result-period="today" class="overall-card" id="overallToday"><div class="overall-period-title">За день</div><div class="overall-number">—</div><div class="overall-label">общие баллы</div></div>
     <div data-result-period="week" class="overall-card" id="overallWeek"><div class="overall-period-title">За неделю</div><div class="overall-number">—</div><div class="overall-label">общие баллы</div></div>

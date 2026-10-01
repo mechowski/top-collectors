@@ -162,7 +162,7 @@
     const type=activePeriodType(),range=periodRange(type);const allNames=[...new Set([...(state.dashboard?.main?.[type]?.data||[]),...(state.dashboard?.wholesale?.[type]?.data||[]),...(state.dashboard?.fbs?.[type]?.data||[])].map(p=>displayName(p.name)))];
     const ambiguous=bonusRows.some(item=>item.date>=range.start&&item.date<=range.end&&!item.person.includes(' ')&&new Set(allNames.filter(n=>surnameKey(n)===item.surname).map(personKey)).size>1);
     window.bonusAmbiguous=ambiguous;
-    const notice=document.getElementById('ratingNotice');if(notice){notice.hidden=!ambiguous&&!window.bonusUnavailable;notice.textContent=ambiguous?'Есть корректировки с неоднозначной фамилией. Укажите полное ФИО: эти записи не включены в баллы.':window.bonusUnavailable?'Корректировки недоступны. Итог может быть неполным.':'';}
+    const notice=document.getElementById('ratingNotice');if(notice){const quality=document.getElementById('dataQuality');if(quality){quality.hidden=!ambiguous&&!window.bonusUnavailable;if(quality.hidden)quality.open=false;}notice.hidden=false;notice.textContent=ambiguous?'Есть корректировки с неоднозначной фамилией. Укажите полное ФИО: эти записи не включены в баллы.':window.bonusUnavailable?'Не удалось загрузить штрафы и поощрения. Итоговые баллы могут быть неполными.':'';}
 
     Object.entries(periods).forEach(([key, period]) => {
       const target = document.getElementById(period.target); if (!target) return;

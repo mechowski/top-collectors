@@ -82,7 +82,7 @@ function updateCarrierClocks(){
 document.addEventListener('DOMContentLoaded',()=>{
   const block=document.createElement('section');block.className='carrier-section';block.setAttribute('aria-label','Готовность заказов по ТК');
   block.innerHTML='<details class="shipments-disclosure" open><summary class="carrier-heading"><h2>Отгрузки сегодня</h2><span id="carrierDate"></span></summary><div class="carrier-grid" id="carrierCards"></div><div id="wholesaleProgress"></div></details>';
-  document.querySelector('#collectorsView .page-heading').after(block);
+  document.getElementById('dashboardTools').prepend(block);
   const mobile=window.matchMedia?.('(max-width:1100px)');
   if(mobile){const disclosure=block.querySelector('details');const adapt=()=>{disclosure.open=!mobile.matches;};adapt();mobile.addEventListener('change',adapt);window.addEventListener('pagehide',()=>mobile.removeEventListener('change',adapt),{once:true});}
   renderCarriers();setInterval(updateCarrierClocks,1000);
