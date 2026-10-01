@@ -24,7 +24,23 @@
     document.body.dataset.category=category;
     document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==category);
     document.querySelectorAll('.category-tabs button').forEach(el=>{const active=el.dataset.category===category;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));el.hidden=visibility[el.dataset.category]===false;});
+    filterEmployees();
   }
+  function filterEmployees() {
+    const query=$id('employeeSearch').value.trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
+    let matches=0, total=0;
+    document.querySelectorAll('.people-overall-row,.row,.wholesale-row').forEach(row=>{
+      const name=(row.querySelector('.name')?.textContent||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
+      row.hidden=Boolean(query&&!name.includes(query));
+      const panel=row.closest('[data-panel]'),period=row.closest('[data-result-period]');
+      if(panel&&!panel.hidden&&(!period||period.dataset.resultPeriod===document.body.dataset.period)){total++;if(!row.hidden)matches++;}
+    });
+    const notice=$id('searchNotice');notice.hidden=!query;notice.textContent=matches?`Найдено: ${matches}. Расчёты и отчёт включают всех сотрудников.`:total?'Сотрудники не найдены. Попробуйте другое имя.':'В выбранном периоде пока нет сотрудников.';
+  }
+  $id('employeeSearch').addEventListener('input',filterEmployees);
+  document.addEventListener('dashboard-updated',filterEmployees);
+  document.addEventListener('rating-updated',filterEmployees);
+  document.addEventListener('period-selected',filterEmployees);
   let toastTimer;
   function toast(message) {
     let el=$id('portalToast');if(!el){el=document.createElement('div');el.id='portalToast';el.className='toast';el.setAttribute('role','status');document.body.append(el);}
@@ -35,7 +51,7 @@
     $id('connectBanner').hidden=connected;
     $id('homeConnection').textContent=connected?'Источники настроены':'Таблицы ещё не подключены';
     const status=$id('syncStatus');status.classList.toggle('loading',state.busy);
-    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Не все данные загружены':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · каждые ${state.config.refreshSec} сек.`:'Ожидание данных';
+    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · каждые ${state.config.refreshSec} сек.`:'Ожидание данных';
     $id('refreshNow').disabled=state.busy;
     if(!connected){document.querySelectorAll('.overall-number').forEach(el=>el.textContent='—');document.querySelectorAll('.people-overall-stats .empty').forEach(el=>el.textContent='Здесь появится рейтинг после подключения таблиц.');}
   }

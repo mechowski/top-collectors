@@ -54,7 +54,7 @@ function renderCarriers(){
   const fresh=carrierState.date===carrierToday();
   const stats=fresh?carrierState.stats:null;
   document.getElementById('carrierDate').textContent=`${carrierToday()} · Москва`;
-  root.innerHTML=stats?stats.map(c=>`<article class="carrier-card"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p>${c.hour?`<div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small>`:''}</article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
+  root.innerHTML=stats?stats.map(c=>`<article class="carrier-card ${c.total&&c.percent===100?'is-complete':''}"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p>${c.hour?`<div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small>`:''}</article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
   if (stats && typeof isAdmin === 'function' && isAdmin()) {
     root.querySelectorAll('.carrier-card').forEach((card,index)=>{
       const c=stats[index];if(!c.hour)return;const arrived=carrierArrival(c),button=document.createElement('button');
@@ -81,8 +81,10 @@ function updateCarrierClocks(){
 }
 document.addEventListener('DOMContentLoaded',()=>{
   const block=document.createElement('section');block.className='carrier-section';block.setAttribute('aria-label','Готовность заказов по ТК');
-  block.innerHTML='<div class="carrier-heading"><h2>Отгрузки сегодня</h2><span id="carrierDate"></span></div><div class="carrier-grid" id="carrierCards"></div><div id="wholesaleProgress"></div>';
+  block.innerHTML='<details class="shipments-disclosure" open><summary class="carrier-heading"><h2>Отгрузки сегодня</h2><span id="carrierDate"></span></summary><div class="carrier-grid" id="carrierCards"></div><div id="wholesaleProgress"></div></details>';
   document.querySelector('#collectorsView .page-heading').after(block);
+  const mobile=window.matchMedia?.('(max-width:1100px)');
+  if(mobile){const disclosure=block.querySelector('details');const adapt=()=>{disclosure.open=!mobile.matches;};adapt();mobile.addEventListener('change',adapt);window.addEventListener('pagehide',()=>mobile.removeEventListener('change',adapt),{once:true});}
   renderCarriers();setInterval(updateCarrierClocks,1000);
   new MutationObserver(()=>{if(document.getElementById('settingsView').classList.contains('active'))renderCarriers();}).observe(document.getElementById('settingsView'),{attributes:true,attributeFilter:['class']});
   window.addEventListener('storage',()=>renderCarriers());

@@ -42,6 +42,8 @@ async function inspectCalendarMonth(year,month){
   const pop=document.getElementById('calendarPopover'),open=document.getElementById('calendarOpen'),body=document.getElementById('calendarBody');let view=new Date(selectedPeriod.anchor),checking=false,sequence=0;
   function label(){
     const type=activePeriodType(),im=selectedRange(type),wh=wholesalePeriod(type);
+    document.body.dataset.mode=selectedPeriod.live?'current':'archive';
+    document.querySelectorAll('.board-title').forEach(title=>{const type=title.closest('[data-result-period]').dataset.resultPeriod;title.textContent=selectedPeriod.live?{today:'День',week:'Эта неделя',month:'Этот месяц'}[type]:{today:'Выбранный день',week:'Выбранная неделя',month:'Выбранный месяц'}[type];});
     const reset=document.getElementById('resetPeriod');reset.hidden=selectedPeriod.live;reset.disabled=state.busy;
     const updated=state.lastLoadedAt?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(state.lastLoadedAt)):null;
     document.getElementById('periodMode').textContent=selectedPeriod.live?`Текущие данные${state.busy?' · обновление…':state.lastError?' · ошибка обновления':updated?' · обновлено в '+updated:''}`:`Архив · ${sheetName(selectedPeriod.anchor)}`;
@@ -49,7 +51,7 @@ async function inspectCalendarMonth(year,month){
     document.getElementById('periodExplanation').textContent=`ИМ: ${sheetName(im.start)} — ${sheetName(im.end)} ${type==='week'&&im.end>moscowDate()?' (данные по '+sheetName(moscowDate())+')':''} · Опт и ФБС: ${sheetName(wh.start)} — ${sheetName(wh.end)} (рабочий период)`;
   }
   const report=document.getElementById('reportPanel'),toggle=document.getElementById('reportToggle');
-  toggle.onclick=()=>{report.hidden=!report.hidden;toggle.setAttribute('aria-expanded',String(!report.hidden));if(report.hidden)pop.hidden=true;};
+  toggle.onclick=()=>{report.hidden=!report.hidden;toggle.setAttribute('aria-expanded',String(!report.hidden));if(report.hidden){pop.hidden=true;open.setAttribute('aria-expanded','false');}};
   function close(){pop.hidden=true;open.setAttribute('aria-expanded','false');open.focus();}
   function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();close();report.hidden=true;toggle.setAttribute('aria-expanded','false');loadAll();}
   function render(){
