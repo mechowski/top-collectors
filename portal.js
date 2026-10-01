@@ -37,6 +37,13 @@
     });
     const notice=$id('searchNotice');notice.hidden=!query;notice.textContent=matches?`Найдено: ${matches}. Расчёты и отчёт включают всех сотрудников.`:total?'Сотрудники не найдены. Попробуйте другое имя.':'В выбранном периоде пока нет сотрудников.';
   }
+  $id('searchToggle').onclick=()=>{
+    const panel=$id('employeeSearchPanel');panel.hidden=!panel.hidden;
+    $id('searchToggle').setAttribute('aria-expanded',String(!panel.hidden));
+    if(!panel.hidden)$id('employeeSearch').focus();
+    else{$id('employeeSearch').value='';filterEmployees();}
+  };
+  [$id('adminOpen'),$id('weightOpen')].forEach(button=>button.addEventListener('click',()=>{$id('settingsMenu').open=false;}));
   $id('employeeSearch').addEventListener('input',filterEmployees);
   document.addEventListener('dashboard-updated',filterEmployees);
   document.addEventListener('rating-updated',filterEmployees);
@@ -51,7 +58,7 @@
     $id('connectBanner').hidden=connected;
     $id('homeConnection').textContent=connected?'Источники настроены':'Таблицы ещё не подключены';
     const status=$id('syncStatus');status.classList.toggle('loading',state.busy);
-    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · каждые ${state.config.refreshSec} сек.`:'Ожидание данных';
+    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Ожидание данных';
     $id('refreshNow').disabled=state.busy;
     if(!connected){document.querySelectorAll('.overall-number').forEach(el=>el.textContent='—');document.querySelectorAll('.people-overall-stats .empty').forEach(el=>el.textContent='Здесь появится рейтинг после подключения таблиц.');}
   }

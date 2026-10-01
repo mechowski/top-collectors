@@ -46,6 +46,7 @@ async function inspectCalendarMonth(year,month){
     document.querySelectorAll('.board-title').forEach(title=>{const type=title.closest('[data-result-period]').dataset.resultPeriod;title.textContent=selectedPeriod.live?{today:'День',week:'Эта неделя',month:'Этот месяц'}[type]:{today:'Выбранный день',week:'Выбранная неделя',month:'Выбранный месяц'}[type];});
     const reset=document.getElementById('resetPeriod');reset.hidden=selectedPeriod.live;reset.disabled=state.busy;
     const updated=state.lastLoadedAt?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(state.lastLoadedAt)):null;
+    document.querySelector('.period-context').hidden=selectedPeriod.live;
     document.getElementById('periodMode').textContent=selectedPeriod.live?`Текущие данные${state.busy?' · обновление…':state.lastError?' · ошибка обновления':updated?' · обновлено в '+updated:''}`:`Архив · ${sheetName(selectedPeriod.anchor)}`;
     document.getElementById('calendarSelection').textContent=type==='month'?`${MONTH_NAMES[selectedPeriod.anchor.getMonth()]} ${selectedPeriod.anchor.getFullYear()}`:type==='week'?`${sheetName(im.start)} — ${sheetName(im.end)}`:sheetName(im.start);
     document.getElementById('periodExplanation').textContent=`ИМ: ${sheetName(im.start)} — ${sheetName(im.end)} ${type==='week'&&im.end>moscowDate()?' (данные по '+sheetName(moscowDate())+')':''} · Опт и ФБС: ${sheetName(wh.start)} — ${sheetName(wh.end)} (рабочий период)`;
