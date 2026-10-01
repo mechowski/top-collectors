@@ -10,9 +10,12 @@
     document.querySelectorAll('[data-route]').forEach(el => {el.classList.toggle('active',el.dataset.route===route);if(el.dataset.route===route)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
     document.title = route==='home' ? 'Смена — рабочий портал' : 'Топ сборщиков · Смена';
   }
+  function animateSurface(){const surface=document.querySelector('.dashboard-primary');if(!surface)return;surface.classList.remove('surface-switch');void surface.offsetWidth;surface.classList.add('surface-switch');}
   function setPeriod(period) {
     if (!Object.hasOwn(periodNames,period)) throw new Error('Неизвестный период');
+    const changed=document.body.dataset.period!==period;
     document.body.dataset.period=period;
+    if(changed)animateSurface();
     document.dispatchEvent(new Event('period-selected'));
     document.querySelectorAll('.period-control button').forEach(el=>{const active=el.dataset.period===period;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));});
     document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{const active=el.dataset.resultPeriod===period;el.classList.toggle('is-selected',active);el.setAttribute('aria-pressed',String(active));});
@@ -21,8 +24,10 @@
     if (!Object.hasOwn(categoryNames,category)) throw new Error('Неизвестный раздел');
     const visibility = {main:state.config.showMain,wholesale:state.config.showWholesale,fbs:state.config.showFbs};
     if (visibility[category]===false) category='summary';
+    const changed=document.body.dataset.category!==category;
     document.body.dataset.category=category;
     document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==category);
+    if(changed)animateSurface();
     document.querySelectorAll('.category-tabs button').forEach(el=>{const active=el.dataset.category===category;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));el.hidden=visibility[el.dataset.category]===false;});
   }
   let toastTimer;
