@@ -529,8 +529,7 @@ async function loadWholesaleData() {
     let columns;try{columns=resolveWholesaleColumns(part.headers);}catch(error){state.dataWarnings.push('Путевой лист: '+error.message);continue;}
     const {nameIndex,qtyIndex,typeIndex}=columns;
     if(part.stale)state.dataWarnings.push('Путевой лист: устаревшие данные из кэша');
-    const onUnknown=type=>state.dataWarnings.push('Путевой лист: неизвестный тип «'+type+'», запись исключена');
-    parsed.push({name:available.find(item=>item.sheet===part).name,wholesale:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:false,onUnknown}),fbs:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:true,onUnknown})});
+    parsed.push({name:available.find(item=>item.sheet===part).name,wholesale:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:false}),fbs:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:true})});
   }
   const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
   const allRows=[...rows,...fbsRows];

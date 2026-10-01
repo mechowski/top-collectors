@@ -149,7 +149,7 @@ function isFbsType(value) {
   return FBS_TYPES.has(personKey(value));
 }
 
-function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = null, onUnknown = null } = {}) {
+function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = null } = {}) {
   const result = [];
   let currentDate = null;
 
@@ -164,7 +164,6 @@ function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = nul
 
     const type=typeIndex>=0?personKey(row[typeIndex]):'';
     const isFbs = typeIndex >= 0 && isFbsType(type);
-    if(type&&!isFbs&&!['опт','сборка опта','оптовый','оптовая сборка'].includes(type)){if(onUnknown)onUnknown(type);continue;}
     if (fbs === true && !isFbs) continue;
     if (fbs === false && isFbs) continue;
 

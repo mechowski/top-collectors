@@ -8,9 +8,12 @@ assert.equal(run("calcMain([{headers:['ФИО','Статус','Помол'],rows
 assert.equal(run("calcMain([{headers:['Статус','Помол','ФИО'],rows:[['Собран','да','Иванов']]}],config)[0].score"),3);
 assert.throws(()=>run("calcMain([{headers:['Статус','Помол','Другой столбец'],rows:[['Собран','да','Иванов']]}],config)"),/ФИО/);
 assert(run("isFbsType(' ОЗОН  ФБС ')"));
+for(const type of ['ОЗОН ФБС','ВБ ФБС','ЯНДЕКС ФБС'])assert(run('isFbsType('+JSON.stringify(type)+')'));
+for(const type of ['ОЗОН','ФБС','СДЭК ФБС','Опт',''])assert.equal(run('isFbsType('+JSON.stringify(type)+')'),false);
 assert.equal(run("rowsByDates([['01.10.2026'],['Иванов','5','02.10.2026','Опт'],['Петров','3','','Опт']],0,1,{typeIndex:3,fbs:false}).reduce((sum,r)=>sum+r.qty,0)"),8);
 assert.equal(run("sheetName(rowsByDates([['01.10.2026'],['Иванов','5','02.10.2026','Опт'],['Петров','3','','Опт']],0,1,{typeIndex:3,fbs:false})[1].date)"),'01.10.2026');
-assert.equal(run("rowsByDates([['01.10.2026'],['Иванов','5','','Непонятно']],0,1,{typeIndex:3,fbs:false}).length"),0);
+assert.equal(run("rowsByDates([['01.10.2026'],['Иванов','5','','Непонятно']],0,1,{typeIndex:3,fbs:false}).length"),1);
+assert.equal(run("rowsByDates([['01.10.2026'],['Иванов','5','','Непонятно']],0,1,{typeIndex:3,fbs:true}).length"),0);
 assert.equal(run("calcQuantity([{date:new Date(2026,9,1),name:'Иванов',qty:0.12345},{date:new Date(2026,9,1),name:'иванов',qty:0.11111}],new Date(2026,9,1),new Date(2026,9,1))[0].qty"),0.23456);
 execFileSync('python3',['-c',`from html.parser import HTMLParser
 from pathlib import Path
