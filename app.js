@@ -325,7 +325,7 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
 
   $(section.total).textContent = `${items.length} сборщ.`;
 
-  rows.innerHTML = items.length
+  const markup = items.length
     ? items.map((item, index) => `
       <div class="wholesale-row ${index === 0 ? 'top1' : ''}">
         <div class="rank">${medal(index)}${index + 1}</div>
@@ -334,6 +334,7 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
+  if(rows.innerHTML!==markup)rows.innerHTML=markup;
 
   $(section.updated).textContent = `${loadedText} · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
@@ -358,7 +359,7 @@ function renderMain(type, data, loaded) {
 
   $(section.total).textContent = `${items.length} сборщ.`;
 
-  rows.innerHTML = items.length
+  const markup = items.length
     ? items.map((item, index) => `
       <div class="row ${index === 0 ? 'top1' : ''}">
         <div class="rank">${medal(index)}${index + 1}</div>
@@ -369,6 +370,7 @@ function renderMain(type, data, loaded) {
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
+  if(rows.innerHTML!==markup)rows.innerHTML=markup;
 
   $(section.updated).textContent = `${loaded} лист. · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
@@ -649,72 +651,44 @@ async function loadWholesaleSection() {
   return result;
 }
 
-async function loadAll() {
-  if (!state.busy) syncLivePeriod();
-  if (state.busy) { state.reloadRequested = true; return; }
-  state.busy = true;
-  state.requestType=activePeriodType();
-  state.lastError = '';
-  state.wholesaleMissing=[];state.dataWarnings=[];
-  document.dispatchEvent(new Event('dashboard-updated'));
-  renderPeriodsLabels();
-  state.loadedPeriod=null;
-  const requestKey=sheetName(selectedPeriod.anchor)+':'+(selectedPeriod.live?'all':state.requestType);
-  if(state.displaySelectionKey!==requestKey){
-    for(const map of [periods,wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES)clearUnloadedPeriod(map,type);
-    renderOverallStats(null);
-  }
-  const dashboard = { overall: null, main: {}, wholesale: {}, fbs: {} };
-  const errors = [];
-  try {
-    if (state.config.sheetUrl) {
-      setLoading(periods);
-      try { dashboard.main = await loadMainSection(); }
-      catch (error) { updateCarrierData(null, state.config); renderSectionError(periods); errors.push('Сборка ИМ: ' + error.message); }
-    } else {
-      updateCarrierData(null, state.config);
-      for (const type of PERIOD_TYPES) {
-        $(periods[type].rows).innerHTML = '<div class="empty">Подключите таблицу сборки в админ-панели.</div>';
-        $(periods[type].updated).textContent = 'Источник не подключён';
-      }
-    }
-    if (state.config.wholesaleSheetUrl) {
-      setLoading(wholesalePeriods); setLoading(fbsPeriods);
-      try { const result = await loadWholesaleSection(); dashboard.wholesale = result.wholesale; dashboard.fbs = result.fbs; }
-      catch (error) { renderSectionError(wholesalePeriods); renderSectionError(fbsPeriods); errors.push('Путевые листы: ' + error.message); }
-    } else {
-      for (const section of [wholesalePeriods, fbsPeriods]) for (const type of PERIOD_TYPES) {
-        $(section[type].rows).innerHTML = '<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';
-        $(section[type].updated).textContent = 'Источник не подключён';
-      }
-    }
-    state.dashboard = dashboard;
-    state.loadedPeriod=selectedPeriod.live?'all':state.requestType;
-    state.displaySelectionKey=requestKey;
-    dashboard.overall = buildOverallStats(dashboard.main, dashboard.wholesale, dashboard.fbs);
-    renderOverallStats(dashboard.overall);
-    if(state.dataWarnings?.length)errors.push(...new Set(state.dataWarnings));
-    if(state.wholesaleMissing?.length)errors.push('Недоступна часть диапазона: '+state.wholesaleMissing.join(', '));
-    if (!errors.length && (Object.keys(dashboard.main).length || Object.keys(dashboard.wholesale).length)) {
-      saveDashboardData(dashboard); state.lastLoadedAt = Date.now();
-    }
-    state.lastError = errors.join(' ');
-    $('error').style.display = errors.length ? 'block' : 'none';
-    $('error').textContent = state.lastError;
-  } finally {
-    state.busy = false;
-    state.requestType=null;
-    if (state.reloadRequested) { state.reloadRequested = false; queueMicrotask(loadAll); }
-    document.dispatchEvent(new Event('dashboard-updated'));
-  }
+function scheduleRefresh(){
+  if(state.timer)clearTimeout(state.timer);
+  state.timer=setTimeout(()=>{state.timer=null;loadAll();},(Number(state.config.refreshSec)||15)*1000);
+  state.timer?.unref?.();
 }
-
-function startTimer() {
-  if (state.timer) clearInterval(state.timer);
-  state.timer = setInterval(
-    loadAll,
-    (Number(state.config.refreshSec) || 15) * 1000
-  );
+function startTimer(){scheduleRefresh();}
+async function loadAll() {
+  if(state.busy){state.reloadRequested=true;return;}
+  if(state.timer){clearTimeout(state.timer);state.timer=null;}
+  syncLivePeriod();state.busy=true;state.requestType=activePeriodType();state.dataWarnings=[];state.wholesaleMissing=[];
+  const requestKey=sheetName(selectedPeriod.anchor)+':'+(selectedPeriod.live?'all':state.requestType);
+  const same=state.displaySelectionKey===requestKey;
+  const previous=same?state.dashboard:null;
+  const dashboard={overall:null,main:{},wholesale:{},fbs:{}};const errors=[];
+  if(!same){state.loadedPeriod=null;for(const map of [periods,wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES)clearUnloadedPeriod(map,type);renderOverallStats(null);}
+  document.dispatchEvent(new Event('dashboard-updated'));
+  try{
+    renderPeriodsLabels();
+    const outcomes=await Promise.allSettled([
+      (async()=>{
+        if(!state.config.sheetUrl){updateCarrierData(null,state.config);for(const type of PERIOD_TYPES){$(periods[type].rows).innerHTML='<div class="empty">Подключите таблицу сборки в админ-панели.</div>';$(periods[type].updated).textContent='Источник не подключён';}return;}
+        try{dashboard.main=await loadMainData();renderMainData(dashboard.main);}catch(error){errors.push('Сборка ИМ: '+error.message);if(previous?.main){dashboard.main=previous.main;renderMainData(dashboard.main);for(const type of activePeriodTypes())$(periods[type].updated).textContent='Последние успешные данные · обновить не удалось';}else renderSectionError(periods);}
+      })(),
+      (async()=>{
+        if(!state.config.wholesaleSheetUrl){for(const map of [wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES){$(map[type].rows).innerHTML='<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';$(map[type].updated).textContent='Источник не подключён';}return;}
+        try{const result=await loadWholesaleData();dashboard.wholesale=result.wholesale;dashboard.fbs=result.fbs;renderQuantityData(result);}catch(error){errors.push('Путевые листы: '+error.message);if(previous?.wholesale){dashboard.wholesale=previous.wholesale;dashboard.fbs=previous.fbs;renderQuantityData(dashboard);for(const map of [wholesalePeriods,fbsPeriods])for(const type of activePeriodTypes())$(map[type].updated).textContent='Последние успешные данные · обновить не удалось';}else{renderSectionError(wholesalePeriods);renderSectionError(fbsPeriods);}}
+      })(),
+      typeof window!=='undefined'&&window.refreshBonuses?window.refreshBonuses():Promise.resolve()
+    ]);
+    for(const outcome of outcomes)if(outcome.status==='rejected')errors.push('Ошибка обновления: '+outcome.reason.message);
+    errors.push(...new Set(state.dataWarnings));if(state.wholesaleMissing.length)errors.push('Недоступна часть диапазона: '+state.wholesaleMissing.join(', '));
+    state.dashboard=dashboard;state.loadedPeriod=selectedPeriod.live?'all':state.requestType;state.displaySelectionKey=requestKey;
+    dashboard.overall=buildOverallStats(dashboard.main,dashboard.wholesale,dashboard.fbs);renderOverallStats(dashboard.overall);
+    state.lastError=errors.join(' ');
+    if(!errors.length&&(Object.keys(dashboard.main).length||Object.keys(dashboard.wholesale).length)){state.lastLoadedAt=Date.now();saveDashboardData(dashboard);}
+    $('error').style.display=errors.length?'block':'none';$('error').innerHTML=errors.length?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
+  }catch(error){state.lastError='Обновить не удалось: '+error.message;$('error').style.display='block';$('error').innerHTML='<details><summary>Обновить не удалось · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>';}
+  finally{state.busy=false;state.requestType=null;document.dispatchEvent(new Event('dashboard-updated'));if(state.reloadRequested){state.reloadRequested=false;queueMicrotask(loadAll);}else scheduleRefresh();}
 }
 
 async function testSheet() {

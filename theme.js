@@ -25,3 +25,5 @@
     if (event.key === key) apply(event.newValue === 'light' ? 'light' : 'dark');
   });
 })();
+
+(() => {const root=document.documentElement;let glass=true;try{glass=localStorage.getItem('smenaGlassV1')!=='off';}catch{}function apply(){root.dataset.glass=glass?'on':'off';const b=document.getElementById('glassToggle');if(b){b.setAttribute('aria-pressed',String(glass));b.textContent=glass?'Обычный дизайн':'Liquid Glass';}}apply();document.addEventListener('DOMContentLoaded',()=>{apply();document.getElementById('glassToggle').onclick=()=>{glass=!glass;apply();try{localStorage.setItem('smenaGlassV1',glass?'on':'off');}catch{}};});})();

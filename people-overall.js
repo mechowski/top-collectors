@@ -169,10 +169,11 @@
       const people = collect(key), totalPoints = people.reduce((sum, person) => sum + person.total, 0);
       const number=document.getElementById('overall'+key[0].toUpperCase()+key.slice(1))?.querySelector('.overall-number');
       if(number)number.textContent=(state.config.sheetUrl||state.config.wholesaleSheetUrl)&&isPeriodLoaded(key)?((state.lastError||window.bonusUnavailable)&&!people.length?'—':totalPoints.toLocaleString('ru-RU')):'—';
-      target.innerHTML = people.length ? people.map((person, index) => {
+      const markup = people.length ? people.map((person, index) => {
         const share = totalPoints !== 0 ? person.total / totalPoints * 100 : 0;
         return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${person.total.toLocaleString('ru-RU')}</div><div class="people-overall-points">${share.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</div></div>`;
       }).join('') : '<div class="empty">'+(!isPeriodLoaded(key)?'Период не загружен':state.lastError?'Данные недоступны или неполны':'Нет данных')+'</div>';
+      if(target.innerHTML===markup)return;target.innerHTML=markup;
       target.querySelectorAll('.people-overall-row').forEach(row => {
         const open = () => renderDetail(row.dataset.personName);
         row.addEventListener('click', open);
@@ -201,10 +202,8 @@
   }
 
   ensureModal();try{ensureBonusAdmin();}catch(error){console.error('Настройки корректировок:',error);}fetchBonusRows(true).then(render);
-  document.addEventListener('dashboard-updated',()=>{render();const modal=document.getElementById('peopleDetailModal');if(modal?.classList.contains('open'))renderDetail(document.getElementById('peopleDetailName').textContent);});
-  const observer = new MutationObserver(render);
-  ['rowsToday','rowsWeek','rowsMonth','wholesaleRowsToday','wholesaleRowsWeek','wholesaleRowsMonth','fbsRowsToday','fbsRowsWeek','fbsRowsMonth'].forEach(id => { const element = document.getElementById(id); if (element) observer.observe(element, { childList: true, subtree: true }); });
-  setInterval(() => fetchBonusRows(true).then(render), 15000);
+  document.addEventListener('dashboard-updated',()=>{if(state.busy)return;render();const modal=document.getElementById('peopleDetailModal');if(modal?.classList.contains('open'))renderDetail(document.getElementById('peopleDetailName').textContent);});
+  window.refreshBonuses=(force=false)=>fetchBonusRows(force);
   render();
 })();
 

@@ -68,6 +68,6 @@ async function inspectCalendarMonth(year,month){
   document.getElementById('resetPeriod').onclick=()=>{view=moscowDate();choose(view,true);};
   document.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('.calendar-picker'))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close();});
   document.addEventListener('period-selected',()=>{label();if(!pop.hidden)inspect();if(selectedPeriod.live){document.dispatchEvent(new Event('dashboard-updated'));return;}state.dashboard=null;state.loadedPeriod=null;if(state.busy)state.reloadRequested=true;else loadAll();});
-  document.addEventListener('dashboard-updated',()=>{open.disabled=state.busy;document.querySelectorAll('.period-control button').forEach(b=>b.disabled=state.busy);label();if(!pop.hidden)render();});
+  document.addEventListener('dashboard-updated',()=>{open.disabled=state.busy;document.querySelectorAll('.period-control button').forEach(b=>b.disabled=state.busy&&!isPeriodLoaded(b.dataset.period));label();if(!pop.hidden)render();});
   label();
 })();

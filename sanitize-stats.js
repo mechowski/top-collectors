@@ -149,12 +149,7 @@
     }
   }
 
-  const observer = new MutationObserver(clean);
-  groups.forEach(({ id }) => {
-    const element = document.getElementById(id);
-    if (element) observer.observe(element, { childList: true, subtree: true });
-  });
-
+  document.addEventListener('dashboard-updated',()=>{if(!state.busy)clean();});
   setupAdminIntegration();
   applyVisibility();
   clean();

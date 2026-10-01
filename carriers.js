@@ -83,3 +83,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   new MutationObserver(()=>{if(document.getElementById('settingsView').classList.contains('active'))renderCarriers();}).observe(document.getElementById('settingsView'),{attributes:true,attributeFilter:['class']});
   window.addEventListener('storage',()=>renderCarriers());
 });
+
+document.addEventListener('DOMContentLoaded',()=>{const tools=document.getElementById('dashboardTools'),card=document.querySelector('.carrier-section');if(tools&&card)tools.prepend(card);});
