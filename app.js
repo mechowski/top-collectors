@@ -453,13 +453,13 @@ async function loadMainData() {
   const uniqueDates = new Map();
 
   for (const type of activePeriodTypes()) {
-    dateSets[type] = periodDates(type);
+    dateSets[type] = mainPeriodDates(type);
     for (const date of dateSets[type]) {
       uniqueDates.set(sheetName(date), date);
     }
   }
 
-  uniqueDates.set(carrierToday(), null);
+  if(isWorkday(moscowDate()))uniqueDates.set(carrierToday(), null);
   const entries = [...uniqueDates.keys()];
   const sheets = await Promise.all(
     entries.map(async name => {
@@ -474,7 +474,7 @@ async function loadMainData() {
 
   const byName = new Map(sheets);
   updateCarrierData(byName.get(carrierToday()), state.config);
-  if (!sheets.some(([, sheet]) => sheet)) {
+  if (entries.length&&!sheets.some(([, sheet]) => sheet)) {
     throw new Error('Не найдены листы с датами за текущий период. Проверьте доступ и названия листов дд.мм.гггг.');
   }
   const firstAvailableSheet = [...byName.values()].filter(sheet=>sheet?.headers?.length).find(sheet=>sheet.headers.some(header=>/фио|сборщик/.test(headerKey(header)))&&sheet.headers.some(header=>headerKey(header)==='статус'));

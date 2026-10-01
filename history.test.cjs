@@ -12,3 +12,5 @@ run('selectedPeriod.live=false;selectedPeriod.anchor=new Date(2024,0,1);syncLive
 assert(run("periodDates('week').every(d=>d<=moscowDate())"));
 
 console.log('PASS: cross-month/year weeks, leap year, unchanged waybill workdays, live rollover and fixed archive date.');
+
+run('selectedPeriod.anchor=new Date(2026,8,30)');assert.equal(run("mainPeriodDates('month').length"),22);assert(run("mainPeriodDates('month').every(isWorkday)"));run('selectedPeriod.anchor=new Date(2026,8,5)');assert.equal(run("mainPeriodDates('today').length"),0);

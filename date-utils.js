@@ -28,6 +28,7 @@ function selectedRange(type) {
   return {start:monday,end:sunday};
 }
 function periodDates(type) { const range=selectedRange(type),today=moscowDate();return dates(range.start,range.end>today?today:range.end); }
+function mainPeriodDates(type){return periodDates(type).filter(isWorkday);}
 function selectedWholesaleName() {return `Путевой лист ${MONTH_NAMES[selectedPeriod.anchor.getMonth()]}`;}
 
 function isWorkday(date) {

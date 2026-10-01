@@ -12,14 +12,14 @@ function calendarRangeAvailable(anchor,type){
 }
 async function inspectCalendarMonth(year,month){
   ensureAvailabilitySources();
-  const cacheKey=`smenaCalendarV3:${state.config.sheetUrl}:${state.config.wholesaleSheetUrl}:${state.config.wholesaleNameCol}:${year}:${month}:${activePeriodType()}`;
+  const cacheKey=`smenaCalendarV4:${state.config.sheetUrl}:${state.config.wholesaleSheetUrl}:${state.config.wholesaleNameCol}:${year}:${month}:${activePeriodType()}`;
   try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(c&&Date.now()-c.time<(c.uncertain?60000:3600000)){noteMainDates(c.main);for(const name of c.waybill)availableDates.waybill.add(name);return c;}}catch{}
   const result={main:[],waybill:[],time:Date.now(),uncertain:false};
   const tasks=[];let blockedMain=false,blockedWaybill=false;
   const first=new Date(year,month,1),last=new Date(year,month+1,0),today=moscowDate();
   const scanStart=new Date(first),scanEnd=new Date(last);
   if(activePeriodType()==='week'){scanStart.setDate(first.getDate()-(first.getDay()+6)%7);scanEnd.setDate(last.getDate()+6-(last.getDay()+6)%7);}
-  if(state.config.sheetUrl)for(const d of dates(scanStart,scanEnd)){if(d>today)continue;const name=sheetName(d);tasks.push(async()=>{
+  if(state.config.sheetUrl)for(const d of dates(scanStart,scanEnd)){if(d>today||!isWorkday(d))continue;const name=sheetName(d);tasks.push(async()=>{
     if(blockedMain)return;
     try{const rows=parseCsv(await fetchCsv(state.config.sheetUrl,name,'select A where A is not null limit 1'));if(rows.length>1)result.main.push(name);}catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedMain=true;}
   });}
