@@ -44,7 +44,7 @@ async function inspectCalendarMonth(year,month){
     const type=activePeriodType(),im=selectedRange(type),wh=wholesalePeriod(type);
     const reset=document.getElementById('resetPeriod');reset.hidden=selectedPeriod.live;reset.disabled=state.busy;
     const updated=state.lastLoadedAt?new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(state.lastLoadedAt)):null;
-    document.getElementById('periodMode').textContent=selectedPeriod.live?`Текущий период${state.busy?' · обновление…':state.lastError?' · ошибка обновления':updated?' · обновлено в '+updated:''}`:`Архив · ${sheetName(selectedPeriod.anchor)}`;
+    document.getElementById('periodMode').textContent=selectedPeriod.live?`Текущие данные${state.busy?' · обновление…':state.lastError?' · ошибка обновления':updated?' · обновлено в '+updated:''}`:`Архив · ${sheetName(selectedPeriod.anchor)}`;
     document.getElementById('calendarSelection').textContent=type==='month'?`${MONTH_NAMES[selectedPeriod.anchor.getMonth()]} ${selectedPeriod.anchor.getFullYear()}`:type==='week'?`${sheetName(im.start)} — ${sheetName(im.end)}`:sheetName(im.start);
     document.getElementById('periodExplanation').textContent=`ИМ: ${sheetName(im.start)} — ${sheetName(im.end)} ${type==='week'&&im.end>moscowDate()?' (данные по '+sheetName(moscowDate())+')':''} · Опт и ФБС: ${sheetName(wh.start)} — ${sheetName(wh.end)} (рабочий период)`;
   }
@@ -65,7 +65,7 @@ async function inspectCalendarMonth(year,month){
   document.getElementById('calendarToday').onclick=()=>choose(moscowDate(),true);
   document.getElementById('resetPeriod').onclick=()=>{view=moscowDate();choose(view,true);};
   document.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('.calendar-picker'))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close();});
-  document.addEventListener('period-selected',()=>{label();if(!pop.hidden)inspect();state.dashboard=null;state.loadedPeriod=null;if(state.busy)state.reloadRequested=true;else loadAll();});
+  document.addEventListener('period-selected',()=>{label();if(!pop.hidden)inspect();if(selectedPeriod.live){document.dispatchEvent(new Event('dashboard-updated'));return;}state.dashboard=null;state.loadedPeriod=null;if(state.busy)state.reloadRequested=true;else loadAll();});
   document.addEventListener('dashboard-updated',()=>{open.disabled=state.busy;document.querySelectorAll('.period-control button').forEach(b=>b.disabled=state.busy);label();if(!pop.hidden)render();});
   label();
 })();

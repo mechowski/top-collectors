@@ -28,9 +28,9 @@ function exportStatsSheets(scope,category,type) {
 }
 (() => {
   const button=document.getElementById('downloadStats');
-  function sync(){button.disabled=state.busy||!state.dashboard||state.loadedPeriod!==activePeriodType()||!(state.config.sheetUrl||state.config.wholesaleSheetUrl)||Boolean(state.lastError);button.title=button.disabled?'Дождитесь успешной загрузки выбранного периода':'';}
+  function sync(){button.disabled=state.busy||!state.dashboard||!isPeriodLoaded(activePeriodType())||!(state.config.sheetUrl||state.config.wholesaleSheetUrl)||Boolean(state.lastError);button.title=button.disabled?'Дождитесь успешной загрузки выбранного периода':'';}
   button.onclick=()=>{
-    if(state.busy||!state.dashboard||state.loadedPeriod!==activePeriodType()||state.lastError)return;
+    if(state.busy||!state.dashboard||!isPeriodLoaded(activePeriodType())||state.lastError)return;
     const type=document.body.dataset.period,category=document.body.dataset.category;
     const sheets=exportStatsSheets(document.getElementById('exportScope').value,category,type);
     const blob=new Blob([xlsxWorkbook(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');

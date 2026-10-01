@@ -1,10 +1,10 @@
-const DASHBOARD_CACHE_KEY = 'topCollectorsDashboardCacheV3';
+const DASHBOARD_CACHE_KEY = 'topCollectorsDashboardCacheV4';
 const DASHBOARD_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 function dashboardCacheKey(config) {
   return JSON.stringify({
     selection: sheetName(selectedPeriod.anchor),
-    period: activePeriodType(),
+    period: selectedPeriod.live?'all':activePeriodType(),
     sheetUrl: config.sheetUrl || '',
     wholesaleSheetUrl: config.wholesaleSheetUrl || '',
     nameCol: config.nameCol || '',

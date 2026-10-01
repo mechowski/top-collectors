@@ -515,7 +515,7 @@ function resolveWholesaleColumns(headers) {
 async function loadWholesaleData() {
   if (!state.config.wholesaleSheetUrl) return null;
 
-  const range=wholesalePeriod(activePeriodTypes()[0]),names=wholesaleSheetNames(range);
+  const ranges=activePeriodTypes().map(wholesalePeriod),names=[...new Set(ranges.flatMap(wholesaleSheetNames))];
   const sheets=await Promise.all(names.map(async name=>{try{return {name,sheet:await fetchWholesaleSheet({name})};}catch(error){return {name,error};}}));
   const available=sheets.filter(item=>item.sheet);
   if(!available.length)throw new Error('Нет доступных месячных путевых листов.');
@@ -530,7 +530,7 @@ async function loadWholesaleData() {
   const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
   const allRows=[...rows,...fbsRows];
   state.wholesaleMissing=sheets.filter(item=>!item.sheet).filter(item=>{
-    const relevant=dates(range.start,range.end).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name);
+    const relevant=ranges.flatMap(range=>dates(range.start,range.end)).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name);
     if(!relevant.length)return false;
     return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
   }).map(item=>item.name);
@@ -655,7 +655,7 @@ async function loadAll() {
   document.dispatchEvent(new Event('dashboard-updated'));
   renderPeriodsLabels();
   state.loadedPeriod=null;
-  const requestKey=sheetName(selectedPeriod.anchor)+':'+state.requestType;
+  const requestKey=sheetName(selectedPeriod.anchor)+':'+(selectedPeriod.live?'all':state.requestType);
   if(state.displaySelectionKey!==requestKey){
     for(const map of [periods,wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES)clearUnloadedPeriod(map,type);
     renderOverallStats(null);
@@ -685,7 +685,7 @@ async function loadAll() {
       }
     }
     state.dashboard = dashboard;
-    state.loadedPeriod=state.requestType;
+    state.loadedPeriod=selectedPeriod.live?'all':state.requestType;
     state.displaySelectionKey=requestKey;
     dashboard.overall = buildOverallStats(dashboard.main, dashboard.wholesale, dashboard.fbs);
     renderOverallStats(dashboard.overall);

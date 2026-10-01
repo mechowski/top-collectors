@@ -23,5 +23,10 @@ context.document.body.dataset.period='today';run("selectedPeriod.live=false;sele
 const oct=await run('loadWholesaleData()');assert.equal(oct.wholesale.today.data.length,0);assert.equal(oct.wholesale.month,undefined);
 context.document.body.dataset.period='month';run('selectedPeriod.live=false;selectedPeriod.anchor=new Date(2026,8,30)');const sept=await run('loadWholesaleData()');assert.equal(sept.wholesale.month.data[0].qty,10);assert.equal(sept.wholesale.today,undefined);
 assert.equal(run('state.wholesaleMissing.length'),0);
+// Live mode loads all periods using one request per unique source sheet.
+run("selectedPeriod.live=true;selectedPeriod.anchor=moscowDate();state.config={...DEFAULT_CONFIG,sheetUrl:'https://docs.google.com/spreadsheets/d/test-id/edit',wholesaleSheetUrl:'https://docs.google.com/spreadsheets/d/test-id/edit'};var mainRequests=[],waybillRequests=[];fetchSheet=async name=>{mainRequests.push(name);return fixture};fetchWholesaleSheet=async({name})=>{waybillRequests.push(name);return {headers:['ФИО','Кол-во шт. в заказе','Другое','Тип'],rows:[]}};");
+const liveMain=await run('loadMainData()'),liveWaybill=await run('loadWholesaleData()');for(const type of ['today','week','month']){assert(liveMain[type]);assert(liveWaybill.wholesale[type]);assert(liveWaybill.fbs[type]);}
+assert.equal(run('mainRequests.length'),run('new Set(mainRequests).size'));assert.equal(run('waybillRequests.length'),run('new Set(waybillRequests).size'));
+run("state.loadedPeriod='all'");assert(run("['today','week','month'].every(isPeriodLoaded)"));run("selectedPeriod.live=false;state.loadedPeriod='week'");assert(run("isPeriodLoaded('week')"));assert.equal(run("isPeriodLoaded('month')"),false);
 console.log('PASS: CSV, weighted scores, filtering, wholesale/FBS, workday dates, missing today, historical headers, weight positions, login/logout, empty state, load errors, invalid URLs, HTML IDs/assets.');
 })().catch(e=>{console.error(e);process.exitCode=1});

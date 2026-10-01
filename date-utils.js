@@ -73,7 +73,8 @@ function wholesalePeriod(type) {
   return {start:secondWorkdayOfMonth(d.getFullYear(),d.getMonth()),end:firstWorkdayOfMonth(d.getFullYear(),d.getMonth()+1)};
 }
 function activePeriodType(){ return typeof document!=='undefined'&&document.body?.dataset?.period||'today'; }
-function activePeriodTypes(){ return [typeof state!=='undefined'&&state.requestType||activePeriodType()]; }
+function activePeriodTypes(){ return selectedPeriod.live?['today','week','month']:[typeof state!=='undefined'&&state.requestType||activePeriodType()]; }
+function isPeriodLoaded(type){return state.loadedPeriod==='all'||state.loadedPeriod===type;}
 function wholesaleSheetNames(range){
   const names=[];
   for(let d=new Date(range.start.getFullYear(),range.start.getMonth(),1);d<=range.end;d.setMonth(d.getMonth()+1))names.push(`Путевой лист ${MONTH_NAMES[d.getMonth()]}`);
