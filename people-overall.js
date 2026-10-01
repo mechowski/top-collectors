@@ -82,7 +82,7 @@
   function detectBonusColumns(headers) {
     const normalized = headers.map(value => text(value).toLowerCase().replace(/ё/g, 'е'));
     const find = patterns => normalized.findIndex(value => patterns.some(pattern => pattern.test(value)));
-    return { date: find([/^дата$/, /дата/]), status: find([/^статус$/, /статус/]), surname: find([/^фамилия$/, /фамили/]), bonus: find([/бонус/, /ошибка/]) };
+    return { date: find([/^дата$/, /дата/]), status: find([/^статус$/, /статус/]), surname: find([/^фио$/, /фио/, /^фамилия$/, /фамили/]), bonus: find([/бонус/, /ошибка/]) };
   }
 
   async function fetchBonusRows(force = false) {
@@ -103,12 +103,12 @@
         bonusRows = rows.slice(1).map(row => ({
           date: parseDate(row[columns.date]),
           status: text(row[columns.status]).toLowerCase().replace(/ё/g, 'е'),
-          surname: surnameKey(row[columns.surname]),
+          surname: surnameKey(row[columns.surname]),person:personKey(row[columns.surname]),
           bonus: parseBonusNumber(row[columns.bonus])
         })).filter(item => item.date && item.surname && item.status === 'собран' && item.bonus !== 0);
-        bonusLoaded = true; bonusLastFetch = Date.now();
+        bonusLoaded = true; bonusLastFetch = Date.now();window.bonusUnavailable=false;
       } catch {
-        bonusRows = []; bonusLoaded = true; bonusLastFetch = Date.now();
+        window.bonusUnavailable=true;bonusRows = []; bonusLoaded = true; bonusLastFetch = Date.now();
       } finally { bonusRequest = null; }
       return bonusRows;
     })();
@@ -117,41 +117,27 @@
 
   function periodRange(type) { const range=selectedRange(type),today=moscowDate();return {...range,end:range.end>today?today:range.end}; }
 
-  function bonusForPerson(name, type) {
+  function bonusForPerson(name, type, names) {
     const key = surnameKey(name), range = periodRange(type);
-    return bonusRows.reduce((sum, item) => item.surname === key && item.date >= range.start && item.date <= range.end ? sum + item.bonus : sum, 0);
+    return bonusRows.reduce((sum, item) => item.date >= range.start && item.date <= range.end && (item.person===personKey(name)||(!item.person.includes(' ')&&item.surname===key&&new Set(names.filter(n=>surnameKey(n)===key).map(personKey)).size===1)) ? sum + item.bonus : sum, 0);
   }
 
   function collect(periodKey) {
     const period = periods[periodKey], people = new Map();
     const add = (name, points = 0) => {
       name = text(name); if (!isValidName(name)) return;
-      if (!people.has(name)) people.set(name, { name, totalBase: 0, main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0 });
-      people.get(name).totalBase += number(points);
+      const key=personKey(name);if (!people.has(key)) people.set(key, { name, totalBase: 0, main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0 });
+      people.get(key).totalBase += number(points);
     };
 
-    document.querySelectorAll(`#${period.main} .row`).forEach(row => {
-      const cells = row.children; if (cells.length < 5) return;
-      const name = text(cells[1]?.textContent); if (!isValidName(name)) return;
-      add(name, cells[4]?.textContent);
-      const item = people.get(name);
-      item.main.assembled += number(cells[2]?.textContent);
-      item.main.grinds += number(cells[3]?.textContent);
-      item.main.points += number(cells[4]?.textContent);
-    });
-    document.querySelectorAll(`#${period.wholesale} .wholesale-row`).forEach(row => {
-      const cells = row.children; if (cells.length < 3) return;
-      const name = text(cells[1]?.textContent); add(name, cells[2]?.textContent);
-      const item = people.get(name); if (item) item.wholesale += number(cells[2]?.textContent);
-    });
-    document.querySelectorAll(`#${period.fbs} .wholesale-row`).forEach(row => {
-      const cells = row.children; if (cells.length < 3) return;
-      const name = text(cells[1]?.textContent); add(name, cells[2]?.textContent);
-      const item = people.get(name); if (item) item.fbs += number(cells[2]?.textContent);
-    });
-
-    return [...people.values()].map(person => ({ ...person, bonus: bonusForPerson(person.name, periodKey), total: person.totalBase + bonusForPerson(person.name, periodKey) })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ru'));
+    const dashboard=state.dashboard;
+    for(const row of dashboard?.main?.[periodKey]?.data||[]){add(row.name,row.score);const item=people.get(personKey(row.name));item.main={assembled:row.assembled,grinds:row.grinds,points:row.score};}
+    for(const row of dashboard?.wholesale?.[periodKey]?.data||[]){add(row.name,row.qty);people.get(personKey(row.name)).wholesale+=row.qty;}
+    for(const row of dashboard?.fbs?.[periodKey]?.data||[]){add(row.name,row.qty);people.get(personKey(row.name)).fbs+=row.qty;}
+    const names=[...people.values()].map(p=>p.name);
+    return [...people.values()].map(person=>({...person,bonus:bonusForPerson(person.name,periodKey,names),total:person.totalBase+bonusForPerson(person.name,periodKey,names)})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ru'));
   }
+  window.getPeopleStats=collect;
 
   function ensureModal() {
     if (document.getElementById('peopleDetailModal')) return;
@@ -173,19 +159,27 @@
   }
 
   function render() {
+    const type=activePeriodType(),range=periodRange(type);const allNames=[...new Set([...(state.dashboard?.main?.[type]?.data||[]),...(state.dashboard?.wholesale?.[type]?.data||[]),...(state.dashboard?.fbs?.[type]?.data||[])].map(p=>displayName(p.name)))];
+    const ambiguous=bonusRows.some(item=>item.date>=range.start&&item.date<=range.end&&!item.person.includes(' ')&&new Set(allNames.filter(n=>surnameKey(n)===item.surname).map(personKey)).size>1);
+    window.bonusAmbiguous=ambiguous;
+    const notice=document.getElementById('ratingNotice');if(notice){notice.hidden=!ambiguous&&!window.bonusUnavailable;notice.textContent=ambiguous?'Есть корректировки с неоднозначной фамилией. Укажите полное ФИО: эти записи не включены в баллы.':window.bonusUnavailable?'Корректировки недоступны. Итог может быть неполным.':'';}
+
     Object.entries(periods).forEach(([key, period]) => {
       const target = document.getElementById(period.target); if (!target) return;
       const people = collect(key), totalPoints = people.reduce((sum, person) => sum + person.total, 0);
+      const number=document.getElementById('overall'+key[0].toUpperCase()+key.slice(1))?.querySelector('.overall-number');
+      if(number)number.textContent=(state.config.sheetUrl||state.config.wholesaleSheetUrl)&&isPeriodLoaded(key)?((state.lastError||window.bonusUnavailable)&&!people.length?'—':totalPoints.toLocaleString('ru-RU')):'—';
       target.innerHTML = people.length ? people.map((person, index) => {
         const share = totalPoints !== 0 ? person.total / totalPoints * 100 : 0;
         return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${person.total.toLocaleString('ru-RU')}</div><div class="people-overall-points">${share.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</div></div>`;
-      }).join('') : '<div class="empty">Нет данных</div>';
+      }).join('') : '<div class="empty">'+(!isPeriodLoaded(key)?'Период не загружен':state.lastError?'Данные недоступны или неполны':'Нет данных')+'</div>';
       target.querySelectorAll('.people-overall-row').forEach(row => {
         const open = () => renderDetail(row.dataset.personName);
         row.addEventListener('click', open);
         row.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
       });
     });
+    document.dispatchEvent(new Event('rating-updated'));
   }
 
   function ensureBonusAdmin() {
@@ -193,7 +187,7 @@
     if (!settings || document.getElementById('bonusSettings')) return;
     const section = document.createElement('div'); section.className = 'admin-section'; section.id = 'bonusSettings';
     section.innerHTML = `<div class="admin-section-heading"><span class="admin-section-number" aria-hidden="true">03</span><div><h3>Штрафы и поощрения</h3><p>Баллы сотрудников за выбранный период</p></div></div><p>Учитываются только записи со статусом «Собран». Дата и фамилия определяют, кому и за какой день добавить или вычесть баллы. Остальные рейтинги не изменяются.</p><div class="field"><label for="bonusSheetUrl">Google Таблица</label><input id="bonusSheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."></div><div class="field"><label for="bonusSheetName">Лист</label><input id="bonusSheetName" type="text" placeholder="Штрафы и поощрения"></div><div class="hint">Колонки определяются автоматически: Дата, Статус, Фамилия, Бонус/ошибка.</div>`;
-    const note = document.getElementById('configInfo'); settings.insertBefore(section, note || settings.lastElementChild);
+    const note = document.getElementById('configInfo'); settings.insertBefore(section, note?.parentNode===settings?note:settings.lastElementChild);
     document.getElementById('bonusSheetUrl').value = bonusConfig.sheetUrl || appConfig()?.sheetUrl || '';
     document.getElementById('bonusSheetName').value = bonusConfig.sheetName;
     document.getElementById('bonusSheetUrl').addEventListener('change', saveBonusConfig);
@@ -206,7 +200,7 @@
     bonusLoaded = false; bonusLastFetch = 0; fetchBonusRows(true).then(render);
   }
 
-  ensureModal(); ensureBonusAdmin(); fetchBonusRows(true).then(render);
+  ensureModal();try{ensureBonusAdmin();}catch(error){console.error('Настройки корректировок:',error);}fetchBonusRows(true).then(render);
   document.addEventListener('dashboard-updated',()=>{render();const modal=document.getElementById('peopleDetailModal');if(modal?.classList.contains('open'))renderDetail(document.getElementById('peopleDetailName').textContent);});
   const observer = new MutationObserver(render);
   ['rowsToday','rowsWeek','rowsMonth','wholesaleRowsToday','wholesaleRowsWeek','wholesaleRowsMonth','fbsRowsToday','fbsRowsWeek','fbsRowsMonth'].forEach(id => { const element = document.getElementById(id); if (element) observer.observe(element, { childList: true, subtree: true }); });

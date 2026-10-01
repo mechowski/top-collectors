@@ -156,7 +156,7 @@ async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
   if (!url) throw new Error('empty-url');
 
   const cached = readSheetCache(url, name);
-  const isToday = name === sheetName(new Date());
+  const isToday = name === sheetName(moscowDate());
 
   if (!force && !isToday && cached?.fresh) {
     return cached.data;
@@ -179,7 +179,7 @@ async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
     writeSheetCache(url, name, result);
     return result;
   } catch (error) {
-    if (!force && cached?.data) return cached.data;
+    if (!force && cached?.data) return {...cached.data,stale:true,staleAt:cached.savedAt||null};
     throw error;
   }
 }
@@ -196,6 +196,7 @@ function readWholesaleCache(url, name = selectedWholesaleName()) {
 
   return {
     data: cached.data,
+    savedAt:Number(cached.savedAt)||0,
     fresh: Date.now() - Number(cached.savedAt) < (name===`Путевой лист ${MONTH_NAMES[moscowDate().getMonth()]}`?WHOLESALE_CACHE_TTL:SHEET_CACHE_TTL)
   };
 }
@@ -213,9 +214,9 @@ async function fetchWholesaleSheet({ force = false, name = selectedWholesaleName
     if (!rows.length) throw new Error('empty');
 
     const headerIndex = rows.findIndex(row => {
-      const normalized = row.map(norm);
+      const normalized = row.map(headerKey);
       return (
-        normalized.some(value => value === 'фио' || /\bфио\b/.test(value)) &&
+        normalized.some(value => value === 'фио' || /фио/.test(value)) &&
         normalized.some(value => /кол-?во\s*шт.*в\s*заказе|количество.*шт.*заказе/i.test(value))
       );
     });
@@ -233,7 +234,7 @@ async function fetchWholesaleSheet({ force = false, name = selectedWholesaleName
 
     return result;
   } catch (error) {
-    if (!force && cached?.data) return cached.data;
+    if (!force && cached?.data) return {...cached.data,stale:true,staleAt:cached.savedAt||null};
     throw error;
   }
 }

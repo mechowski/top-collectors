@@ -18,6 +18,7 @@ const state = {
   config: { ...DEFAULT_CONFIG },
   timer: null,
   busy: false,
+  dataWarnings: [],
   headers: [],
   wholesaleHeaders: [],
   wholesaleSheetCache: null
@@ -99,6 +100,8 @@ function saveConfig() {
     statusCol: $('statusCol').value,
     grindCol: $('grindCol').value,
     refreshSec: Number($('refreshSec').value) || 15,
+    columnHeaders:[...state.headers],
+    wholesaleColumnHeaders:[...state.wholesaleHeaders],
     wholesaleSheetUrl: $('wholesaleSheetUrl').value.trim(),
     wholesaleNameCol: $('wholesaleNameCol').value,
     wholesaleQtyCol: $('wholesaleQtyCol').value,
@@ -224,6 +227,8 @@ function buildColumnOptions(headers, selected, patterns) {
 }
 
 function populateColumns(headers) {
+  if(!state.config.columnHeaders){for(const [key,patterns] of [['nameCol',[/фио.*сбор/,/сборщик/,/^фио$/]],['statusCol',[/^статус$/]],['grindCol',[/^помол$/]]]){try{state.config[key]=String(mappedColumn(headers,state.config[key],null,patterns));}catch{}}}
+  if(state.config.columnHeaders){const mapped={};try{for(const [key,patterns] of [['nameCol',[/фио.*сбор/,/сборщик/]],['statusCol',[/^статус$/]],['grindCol',[/^помол$/]]])mapped[key]=String(mappedColumn(headers,state.config[key],state.config.columnHeaders,patterns));Object.assign(state.config,mapped,{columnHeaders:[...headers]});}catch{}}
   state.headers = headers;
 
   $('nameCol').innerHTML = buildColumnOptions(
@@ -246,6 +251,8 @@ function populateColumns(headers) {
 }
 
 function populateWholesaleColumns(headers) {
+  if(!state.config.wholesaleColumnHeaders){for(const [key,patterns] of [['wholesaleNameCol',[/^фио$/]],['wholesaleQtyCol',[/кол-?во.*шт/]],['fbsTypeCol',[/^тип/]]]){try{state.config[key]=String(mappedColumn(headers,state.config[key],null,patterns));}catch{}}}
+  if(state.config.wholesaleColumnHeaders){const mapped={};try{for(const [key,patterns] of [['wholesaleNameCol',[/фио/]],['wholesaleQtyCol',[/кол-?во.*шт/]],['fbsTypeCol',[/^тип/]]])mapped[key]=String(mappedColumn(headers,state.config[key],state.config.wholesaleColumnHeaders,patterns));Object.assign(state.config,mapped,{wholesaleColumnHeaders:[...headers]});}catch{}}
   state.wholesaleHeaders = headers;
 
   $('wholesaleNameCol').innerHTML = buildColumnOptions(
@@ -302,8 +309,9 @@ function setLoading(sectionMap) {
 function renderPeriodLabel(type) {
   const datesForPeriod = periodDates(type);
   const section = periods[type];
-  const first = datesForPeriod[0];
-  const last = datesForPeriod[datesForPeriod.length - 1];
+  const range=selectedRange(type);
+  const first = datesForPeriod[0]||range.start;
+  const last = datesForPeriod[datesForPeriod.length - 1]||range.end;
 
   $(section.text).textContent = type === 'today'
     ? `Лист: ${sheetName(first)}`
@@ -397,6 +405,7 @@ function setDot(sectionMap, type, error) {
 
 function renderCachedDashboard(cached) {
   if (!cached?.data) return false;
+  state.dashboard=cached.data;state.loadedPeriod=selectedPeriod.live?'all':activePeriodType();
 
   const data = cached.data;
   if (data.overall) renderOverallStats(data.overall);
@@ -456,7 +465,8 @@ async function loadMainData() {
     entries.map(async name => {
       try {
         return [name, await fetchSheet(name)];
-      } catch {
+      } catch (error) {
+        if(![400,404].includes(error.status))state.dataWarnings.push(`ИМ: лист ${name} недоступен`);
         return [name, null];
       }
     })
@@ -476,6 +486,7 @@ async function loadMainData() {
     if (typeof populateWeightColumn === 'function') populateWeightColumn();
   }
 
+  for(const [name,sheet] of byName){if(!sheet)continue;try{calcMain([sheet],state.config,weightState.multipliers);if(sheet.stale)state.dataWarnings.push(`ИМ: ${name} — устаревшие данные из кэша`);}catch(error){byName.set(name,null);state.dataWarnings.push(`ИМ: ${name} — ${error.message}`);}}
   if(typeof noteMainDates==='function')noteMainDates(sheets.filter(([,sheet])=>sheet?.rows?.length).map(([name])=>name));
   rememberWeightPositions(collectWeightPositions([...byName.values()].filter(Boolean)));
   if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
@@ -495,19 +506,10 @@ async function loadMainData() {
 }
 
 function resolveWholesaleColumns(headers) {
-  const nameIndex = validColumn(state.config.wholesaleNameCol, headers) >= 0
-    ? Number(state.config.wholesaleNameCol)
-    : Number($('wholesaleNameCol').value);
-  const qtyIndex = validColumn(state.config.wholesaleQtyCol, headers) >= 0
-    ? Number(state.config.wholesaleQtyCol)
-    : Number($('wholesaleQtyCol').value);
-  const typeIndex = validColumn(state.config.fbsTypeCol, headers) >= 0
-    ? Number(state.config.fbsTypeCol)
-    : 3;
-
-  if (![nameIndex, qtyIndex, typeIndex].every(Number.isInteger)) {
-    throw new Error('Не удалось определить столбцы.');
-  }
+  const reference=state.config.wholesaleColumnHeaders||state.wholesaleHeaders;
+  const nameIndex=mappedColumn(headers,state.config.wholesaleNameCol,reference,[/^фио$/,/фио/]);
+  const qtyIndex=mappedColumn(headers,state.config.wholesaleQtyCol,reference,[/кол-?во.*шт/,/количество.*шт/]);
+  const typeIndex=mappedColumn(headers,state.config.fbsTypeCol,reference,[/^тип/,/тип.*сбор/]);
 
   return { nameIndex, qtyIndex, typeIndex };
 }
@@ -524,8 +526,11 @@ async function loadWholesaleData() {
   populateWholesaleColumns(sheet.headers);populateFbsConfig(sheet.headers);
   const parsed=[];
   for(const {sheet:part} of available){
-    const {nameIndex,qtyIndex,typeIndex}=resolveWholesaleColumns(part.headers);
-    parsed.push({name:available.find(item=>item.sheet===part).name,wholesale:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:false}),fbs:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:true})});
+    let columns;try{columns=resolveWholesaleColumns(part.headers);}catch(error){state.dataWarnings.push('Путевой лист: '+error.message);continue;}
+    const {nameIndex,qtyIndex,typeIndex}=columns;
+    if(part.stale)state.dataWarnings.push('Путевой лист: устаревшие данные из кэша');
+    const onUnknown=type=>state.dataWarnings.push('Путевой лист: неизвестный тип «'+type+'», запись исключена');
+    parsed.push({name:available.find(item=>item.sheet===part).name,wholesale:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:false,onUnknown}),fbs:rowsByDates(part.rows,nameIndex,qtyIndex,{typeIndex,fbs:true,onUnknown})});
   }
   const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
   const allRows=[...rows,...fbsRows];
@@ -651,7 +656,7 @@ async function loadAll() {
   state.busy = true;
   state.requestType=activePeriodType();
   state.lastError = '';
-  state.wholesaleMissing=[];
+  state.wholesaleMissing=[];state.dataWarnings=[];
   document.dispatchEvent(new Event('dashboard-updated'));
   renderPeriodsLabels();
   state.loadedPeriod=null;
@@ -689,6 +694,7 @@ async function loadAll() {
     state.displaySelectionKey=requestKey;
     dashboard.overall = buildOverallStats(dashboard.main, dashboard.wholesale, dashboard.fbs);
     renderOverallStats(dashboard.overall);
+    if(state.dataWarnings?.length)errors.push(...new Set(state.dataWarnings));
     if(state.wholesaleMissing?.length)errors.push('Недоступна часть диапазона: '+state.wholesaleMissing.join(', '));
     if (!errors.length && (Object.keys(dashboard.main).length || Object.keys(dashboard.wholesale).length)) {
       saveDashboardData(dashboard); state.lastLoadedAt = Date.now();

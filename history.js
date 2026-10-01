@@ -48,8 +48,10 @@ async function inspectCalendarMonth(year,month){
     document.getElementById('calendarSelection').textContent=type==='month'?`${MONTH_NAMES[selectedPeriod.anchor.getMonth()]} ${selectedPeriod.anchor.getFullYear()}`:type==='week'?`${sheetName(im.start)} — ${sheetName(im.end)}`:sheetName(im.start);
     document.getElementById('periodExplanation').textContent=`ИМ: ${sheetName(im.start)} — ${sheetName(im.end)} ${type==='week'&&im.end>moscowDate()?' (данные по '+sheetName(moscowDate())+')':''} · Опт и ФБС: ${sheetName(wh.start)} — ${sheetName(wh.end)} (рабочий период)`;
   }
+  const report=document.getElementById('reportPanel'),toggle=document.getElementById('reportToggle');
+  toggle.onclick=()=>{report.hidden=!report.hidden;toggle.setAttribute('aria-expanded',String(!report.hidden));if(report.hidden)pop.hidden=true;};
   function close(){pop.hidden=true;open.setAttribute('aria-expanded','false');open.focus();}
-  function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();close();loadAll();}
+  function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();close();report.hidden=true;toggle.setAttribute('aria-expanded','false');loadAll();}
   function render(){
     label();document.getElementById('calendarTitle').textContent=`${MONTH_NAMES[view.getMonth()]} ${view.getFullYear()}`;body.replaceChildren();
     const type=activePeriodType(),first=new Date(view.getFullYear(),view.getMonth(),1),last=new Date(view.getFullYear(),view.getMonth()+1,0);

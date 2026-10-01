@@ -6,6 +6,18 @@ const GARBAGE_COLLECTOR_NAMES = new Set([
   '**фиосборщик'
 ]);
 
+function personKey(value){return norm(value).replace(/\s+/g,' ');}
+function displayName(value){return String(value??'').trim().replace(/\s+/g,' ');}
+function headerKey(value){return norm(value).replace(/^\*+|\*+$/g,'').replace(/\s+/g,' ');}
+function mappedColumn(headers,value,reference,patterns){
+  const wanted=reference&&reference[Number(value)];
+  if(wanted){const matches=headers.map(headerKey).map((h,i)=>h===headerKey(wanted)?i:-1).filter(i=>i>=0);if(matches.length!==1)throw new Error('Не найден однозначный столбец «'+wanted+'»');return matches[0];}
+  const matches=headers.map(headerKey).map((h,i)=>patterns.some(p=>p.test(h))?i:-1).filter(i=>i>=0);
+  if(matches.length===1)return matches[0];
+  const index=validColumn(value,headers);if(index>=0)return index;
+  throw new Error('Не удалось определить столбцы расчёта');
+}
+function hasGrindValue(value){return !['','нет','0','0.0','0,0','false','ложь','no','-','—'].includes(norm(value));}
 const FBS_TYPES = new Set(['озон фбс', 'вб фбс', 'яндекс фбс']);
 
 function validColumn(value, headers) {
@@ -45,9 +57,7 @@ function parseQty(value) {
 }
 
 function collectMainStats(sheets, config, weights = {}) {
-  const nameIndex = Number(config.nameCol);
-  const statusIndex = Number(config.statusCol);
-  const grindIndex = Number(config.grindCol);
+
   const collectors = new Map();
   let assembled = 0;
   let grinds = 0;
@@ -62,28 +72,33 @@ function collectMainStats(sheets, config, weights = {}) {
   };
 
   for (const sheet of sheets) {
+    const reference=config.columnHeaders||(typeof state!=='undefined'?state.headers:null);
+    const nameIndex=mappedColumn(sheet.headers,config.nameCol,reference,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);
+    const statusIndex=mappedColumn(sheet.headers,config.statusCol,reference,[/^статус$/]);
+    const grindIndex=mappedColumn(sheet.headers,config.grindCol,reference,[/^помол$/]);
     const configuredWeightColumn = typeof weightState !== 'undefined' ? Number(weightState.columnIndex) : -1;
+    const weightReference=typeof weightState!=='undefined'&&weightState.columnHeader?[weightState.columnHeader]:reference;
     const sectionIndex = configuredWeightColumn >= 0 && configuredWeightColumn < sheet.headers.length
-      ? configuredWeightColumn
+      ? mappedColumn(sheet.headers,weightReference===reference?configuredWeightColumn:0,weightReference,[])
       : sheet.headers.findIndex(header => norm(header).replace(/^\*+|\*+$/g, '') === 'раздел');
 
     for (const row of sheet.rows) {
-      const name = String(row[nameIndex] || '').trim();
+      const name = displayName(row[nameIndex]),key=personKey(name);
       if (!name || isGarbageCollectorName(name) || name === '—') continue;
 
       const isAssembled = norm(row[statusIndex]) === 'собран';
       // Помол является частью собранного заказа и считается только вместе со статусом "собран".
-      const hasGrind = isAssembled && String(row[grindIndex] ?? '').trim() !== '';
+      const hasGrind = isAssembled && hasGrindValue(row[grindIndex]);
       const multiplier = getMultiplier(sectionIndex >= 0 ? row[sectionIndex] : '');
 
       if (isAssembled) assembled += 1;
       if (hasGrind) grinds += 1;
 
-      if (!collectors.has(name)) {
-        collectors.set(name, { assembled: 0, grinds: 0, score: 0 });
+      if (!collectors.has(key)) {
+        collectors.set(key, { name, assembled: 0, grinds: 0, score: 0 });
       }
 
-      const collector = collectors.get(name);
+      const collector = collectors.get(key);
       if (isAssembled) {
         collector.assembled += 1;
         collector.score += multiplier;
@@ -99,10 +114,7 @@ function collectMainStats(sheets, config, weights = {}) {
   }
 
   const data = [...collectors.entries()]
-    .map(([name, stats]) => ({
-      name,
-      ...stats
-    }))
+    .map(([, stats]) => ({...stats}))
     .sort((a, b) =>
       b.score - a.score ||
       b.assembled - a.assembled ||
@@ -134,15 +146,15 @@ function isGarbageCollectorName(value) {
 }
 
 function isFbsType(value) {
-  return FBS_TYPES.has(norm(value));
+  return FBS_TYPES.has(personKey(value));
 }
 
-function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = null } = {}) {
+function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = null, onUnknown = null } = {}) {
   const result = [];
   let currentDate = null;
 
   for (const row of sheetRows) {
-    const marker = row.map(parseDateMarker).find(Boolean);
+    const marker = parseDateMarker(row[nameIndex]) || (parseQty(row[qtyIndex])<=0 ? row.map(parseDateMarker).find(Boolean) : null);
     if (marker) {
       currentDate = marker;
       continue;
@@ -150,11 +162,13 @@ function rowsByDates(sheetRows, nameIndex, qtyIndex, { typeIndex = -1, fbs = nul
 
     if (!currentDate) continue;
 
-    const isFbs = typeIndex >= 0 && isFbsType(row[typeIndex]);
+    const type=typeIndex>=0?personKey(row[typeIndex]):'';
+    const isFbs = typeIndex >= 0 && isFbsType(type);
+    if(type&&!isFbs&&!['опт','сборка опта','оптовый','оптовая сборка'].includes(type)){if(onUnknown)onUnknown(type);continue;}
     if (fbs === true && !isFbs) continue;
     if (fbs === false && isFbs) continue;
 
-    const name = String(row[nameIndex] ?? '').trim();
+    const name = displayName(row[nameIndex]);
     const qty = parseQty(row[qtyIndex]);
 
     if (!name || norm(name) === 'фио' || isGarbageCollectorName(name) || qty <= 0) continue;
@@ -170,11 +184,11 @@ function calcQuantity(rows, start, end) {
 
   for (const row of rows) {
     if (row.date < start || row.date > end) continue;
-    totals.set(row.name, (totals.get(row.name) || 0) + row.qty);
+    const key=personKey(row.name),item=totals.get(key)||{name:displayName(row.name),qty:0};item.qty+=row.qty;totals.set(key,item);
   }
 
   return [...totals.entries()]
-    .map(([name, qty]) => ({ name, qty }))
+    .map(([,item]) => item)
     .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ru'));
 }
 

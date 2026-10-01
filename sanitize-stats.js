@@ -28,7 +28,7 @@
       if (total) total.textContent = `${rows.length} сборщ.`;
     });
 
-    updateOverallTotals();
+    // Totals are calculated from source numbers by the shared rating model.
   }
 
   function sumVisible(selector, valueIndex) {
@@ -98,7 +98,7 @@
     `;
 
     const sourceNote = document.getElementById('configInfo');
-    settings.insertBefore(section, sourceNote || settings.lastElementChild);
+    settings.insertBefore(section, sourceNote?.parentNode===settings?sourceNote:settings.lastElementChild);
     syncVisibilityUi();
   }
 

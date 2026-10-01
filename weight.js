@@ -4,6 +4,7 @@ const WEIGHT_COLUMN_KEY = 'topCollectorsWeightColumnV1';
 const weightState = {
   multipliers: {},
   positions: [],
+  columnHeader: '',
   columnIndex: -1
 };
 
@@ -36,6 +37,7 @@ function loadWeightSettings() {
     weightState.multipliers = {};
   }
 
+  weightState.columnHeader=localStorage.getItem(WEIGHT_COLUMN_KEY+':header')||'';
   const rawColumn = localStorage.getItem(WEIGHT_COLUMN_KEY);
   const savedColumn = rawColumn === null ? -1 : Number(rawColumn);
   weightState.columnIndex = Number.isInteger(savedColumn) && savedColumn >= 0 ? savedColumn : -1;
@@ -47,12 +49,15 @@ function saveWeightSettings() {
 
 function saveWeightColumn(index) {
   weightState.columnIndex = Number.isInteger(index) && index >= 0 ? index : -1;
+  weightState.columnHeader=state.headers[weightState.columnIndex]||'';
+  localStorage.setItem(WEIGHT_COLUMN_KEY+':header',weightState.columnHeader);
   if (weightState.columnIndex >= 0) localStorage.setItem(WEIGHT_COLUMN_KEY, String(weightState.columnIndex));
   else localStorage.removeItem(WEIGHT_COLUMN_KEY);
 }
 
 function resolveWeightColumn(headers) {
   const list = Array.isArray(headers) ? headers : [];
+  if(weightState.columnHeader)return list.findIndex(h=>weightNorm(h)===weightNorm(weightState.columnHeader));
   if (weightState.columnIndex >= 0 && weightState.columnIndex < list.length && String(list[weightState.columnIndex] ?? '').trim()) {
     return weightState.columnIndex;
   }
@@ -208,9 +213,7 @@ function populateWeightColumn() {
     return;
   }
   const detected = detectWeightColumn(headers);
-  const selected = (weightState.columnIndex >= 0 && weightState.columnIndex < headers.length)
-    ? weightState.columnIndex
-    : detected;
+  const selected = weightState.columnHeader?headers.findIndex(h=>weightNorm(h)===weightNorm(weightState.columnHeader)):(weightState.columnIndex >= 0 && weightState.columnIndex < headers.length)?weightState.columnIndex:detected;
   select.innerHTML = headers.map((header, index) => `
     <option value="${index}" ${index === selected ? 'selected' : ''}>${esc(header || `Столбец ${index + 1}`)}</option>
   `).join('');
