@@ -59,18 +59,17 @@ body[data-period=today] .people-overall-stats [data-result-period]:not([data-res
 
 .dashboard-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:24px;align-items:start}.dashboard-primary{min-width:0}.dashboard-tools{position:sticky;top:20px;display:flex;flex-direction:column;gap:18px}.dashboard-tools .carrier-grid{grid-template-columns:1fr}.dashboard-tools .carrier-section{margin:0}.dashboard-tools .module-toolbar{flex-direction:column;align-items:stretch;margin:0}.dashboard-tools .report-tools{margin:0}.dashboard-tools .report-tools-bar{align-items:flex-start}.dashboard-tools #resetPeriod{margin:0}.dashboard-tools .period-control button{padding:8px 12px;flex:1}.dashboard-tools .calendar-popover{right:0;left:auto;max-width:calc(100vw - 40px)}.dashboard-tools .report-tools .export-controls select{width:100%}.dashboard-tools .sync-status{line-height:1.6}.page-heading{margin-bottom:22px}.page-description,.eyebrow{display:none}@media(max-width:1150px){.dashboard-layout{grid-template-columns:minmax(0,1fr) 270px;gap:16px}.container{padding:24px}.topbar-actions{flex-wrap:wrap}}@media(max-width:1100px){.dashboard-layout{grid-template-columns:1fr}.dashboard-tools{position:static;grid-row:1}.dashboard-tools .carrier-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-tools .module-toolbar{flex-direction:row;flex-wrap:wrap}.dashboard-tools .report-tools{order:2}.dashboard-primary{grid-row:2}}@media(max-width:600px){.dashboard-tools .carrier-grid{grid-template-columns:1fr}.topbar{height:auto;min-height:65px;padding:10px 16px}.topbar-actions{gap:5px}.topbar button{font-size:12px;padding:8px}.topbar time{display:none}}
 
-/* Short interaction transitions; data refreshes do not restart entry animations. */
-:root{--motion-ease:cubic-bezier(.2,.75,.25,1)}
-button,.nav-link{transition:background-color 180ms var(--motion-ease),color 180ms var(--motion-ease),border-color 180ms var(--motion-ease),box-shadow 180ms var(--motion-ease),transform 150ms var(--motion-ease)}
-button:active:not(:disabled){transform:scale(.975)}
-.field input,.field select,.export-controls select{transition:border-color 180ms ease,box-shadow 180ms ease}
+/* Calm motion: no forced layout, large-surface scaling or replay on refresh. */
+:root{--motion-ease:cubic-bezier(.22,1,.36,1)}
+button,.nav-link{transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease,box-shadow 280ms var(--motion-ease)}
+button:active:not(:disabled){transform:none;box-shadow:inset 0 1px 4px #08142c14}
+.field input,.field select,.export-controls select{transition:border-color 240ms ease,box-shadow 240ms ease}
 .field input:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
-.people-overall-row,.row,.wholesale-row{transition:background-color 160ms ease}
-.category-tabs button:after{transition:background-color 180ms ease}
-.overall-card{transition:border-color 180ms ease,box-shadow 180ms ease,background-color 180ms ease}
-@media(hover:hover){button.secondary:hover:not(:disabled){box-shadow:0 5px 14px #08142c12}.overall-stats .overall-card:hover{border-color:var(--blue)}}
-@keyframes surface-enter{from{opacity:0;transform:translateY(7px) scale(.995)}to{opacity:1;transform:translateY(0) scale(1)}}
-.modal.open .modal-card,.people-detail-modal.open .people-detail-card{animation:surface-enter 230ms var(--motion-ease) both}
-.calendar-popover:not([hidden]),#reportPanel:not([hidden]){animation:surface-enter 190ms var(--motion-ease) both}
-.surface-switch{animation:surface-enter 200ms var(--motion-ease) both}
-@media(prefers-reduced-motion:reduce){button,.nav-link,.field input,.field select,.people-overall-row,.row,.wholesale-row,.overall-card,.carrier-track>span{transition:none!important}.surface-switch,.modal.open .modal-card,.people-detail-modal.open .people-detail-card,.calendar-popover,#reportPanel{animation:none!important}button:active:not(:disabled){transform:none}}
+.people-overall-row,.row,.wholesale-row{transition:background-color 240ms ease}
+.overall-card{transition:border-color 240ms ease,box-shadow 280ms ease,background-color 240ms ease}
+@keyframes dialog-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes panel-appear{from{opacity:0}to{opacity:1}}
+.modal.open .modal-card,.people-detail-modal.open .people-detail-card{animation:dialog-appear 320ms var(--motion-ease) both}
+.calendar-popover:not([hidden]),#reportPanel:not([hidden]){animation:panel-appear 240ms ease-out both}
+.carrier-track>span{transition:width 400ms var(--motion-ease)}
+@media(prefers-reduced-motion:reduce){button,.nav-link,.field input,.field select,.people-overall-row,.row,.wholesale-row,.overall-card,.carrier-track>span{transition:none!important}.modal.open .modal-card,.people-detail-modal.open .people-detail-card,.calendar-popover,#reportPanel{animation:none!important}}

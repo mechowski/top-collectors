@@ -1,16 +1,1 @@
-/* Reversible glass skin: no scripts, canvas or persistent animation loops. */
-html[data-glass="on"]{--glass-fill:color-mix(in srgb,var(--surface) 72%,transparent);--glass-edge:#ffffff65;--glass-shadow:0 16px 40px #06122912,inset 0 1px 0 #ffffff85,inset 0 -1px 0 #ffffff14}
-html[data-glass="on"][data-theme="dark"]{--glass-fill:color-mix(in srgb,var(--surface) 74%,transparent);--glass-edge:#ffffff24;--glass-shadow:0 16px 42px #00000030,inset 0 1px 0 #ffffff22,inset 0 -1px 0 #ffffff08}
-html[data-glass="on"] body{background:radial-gradient(ellipse at 78% 4%,#527fff42,transparent 48%),radial-gradient(ellipse at 48% 85%,#27cfb72b,transparent 50%),radial-gradient(ellipse at 15% 35%,#8498ff28,transparent 38%),var(--bg)}
-html[data-glass="on"] .dashboard-tools{background:linear-gradient(140deg,#ffffff14,#ffffff02),var(--glass-fill);border:1px solid var(--glass-edge);border-radius:24px;padding:18px;box-shadow:var(--glass-shadow);backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
-html[data-glass="on"] .board,html[data-glass="on"] .overall-card,html[data-glass="on"] .modal-card,html[data-glass="on"] .people-detail-card{background:linear-gradient(135deg,#ffffff12,#ffffff00 55%),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow);border-radius:20px;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
-/* Inner tools keep a single blur surface rather than stacking GPU filters. */
-html[data-glass="on"] .dashboard-tools .carrier-card,html[data-glass="on"] .dashboard-tools .report-tools{background:color-mix(in srgb,var(--surface) 48%,transparent);border-color:var(--glass-edge);border-radius:16px;box-shadow:inset 0 1px 0 #ffffff16;backdrop-filter:none}
-html[data-glass="on"] .topbar{background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-html[data-glass="on"] .secondary{background:linear-gradient(160deg,#ffffff12,#ffffff00),color-mix(in srgb,var(--surface) 72%,transparent);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 #ffffff25,0 3px 9px #08142c06}
-html[data-glass="on"] .period-control{background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px solid var(--glass-edge)}
-html[data-glass="on"] .period-control button.selected{background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 3px 10px #08142c18,inset 0 1px 0 #ffffff45}
-html[data-glass="on"] .leaderboard,html[data-glass="on"] .people-overall-head{background:color-mix(in srgb,var(--surface) 92%,transparent)}
-html[data-glass="on"] .calendar-popover{background:var(--surface);border:1px solid var(--glass-edge);box-shadow:0 18px 50px #08142c30}
-@supports not (backdrop-filter:blur(1px)){html[data-glass="on"] .board,html[data-glass="on"] .overall-card,html[data-glass="on"] .dashboard-tools{background:var(--surface)}}
-@media(prefers-reduced-transparency:reduce){html[data-glass="on"] .board,html[data-glass="on"] .overall-card,html[data-glass="on"] .dashboard-tools,html[data-glass="on"] .modal-card{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+/* Liquid Glass removed. Kept inert for previously cached HTML references. */
