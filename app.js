@@ -464,7 +464,7 @@ async function loadMainData() {
   const sheets = await Promise.all(
     entries.map(async name => {
       try {
-        return [name, await fetchSheet(name)];
+        return [name, await fetchSheet(name,{allowEmpty:true})];
       } catch (error) {
         if(![400,404].includes(error.status))state.dataWarnings.push(`ИМ: лист ${name} недоступен`);
         return [name, null];
@@ -474,10 +474,10 @@ async function loadMainData() {
 
   const byName = new Map(sheets);
   updateCarrierData(byName.get(carrierToday()), state.config);
-  if (!sheets.some(([, sheet]) => sheet?.headers?.length)) {
+  if (!sheets.some(([, sheet]) => sheet)) {
     throw new Error('Не найдены листы с датами за текущий период. Проверьте доступ и названия листов дд.мм.гггг.');
   }
-  const firstAvailableSheet = [...byName.values()].find(sheet => Array.isArray(sheet?.headers) && sheet.headers.length);
+  const firstAvailableSheet = [...byName.values()].filter(sheet=>sheet?.headers?.length).find(sheet=>sheet.headers.some(header=>/фио|сборщик/.test(headerKey(header)))&&sheet.headers.some(header=>headerKey(header)==='статус'));
   if (firstAvailableSheet) {
     populateColumns(firstAvailableSheet.headers);
     for (const key of ['nameCol', 'statusCol', 'grindCol']) {

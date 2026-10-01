@@ -72,6 +72,7 @@ function collectMainStats(sheets, config, weights = {}) {
   };
 
   for (const sheet of sheets) {
+    if(!sheet.rows?.some(row=>row.some(cell=>String(cell??'').trim())))continue;
     const reference=config.columnHeaders||(typeof state!=='undefined'?state.headers:null);
     const nameIndex=mappedColumn(sheet.headers,config.nameCol,reference,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);
     const statusIndex=mappedColumn(sheet.headers,config.statusCol,reference,[/^статус$/]);

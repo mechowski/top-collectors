@@ -6,6 +6,7 @@ const run=code=>vm.runInContext(code,c);
 const config={nameCol:0,statusCol:1,grindCol:2,columnHeaders:['ФИО','Статус','Помол']};c.config=config;
 assert.equal(run("calcMain([{headers:['ФИО','Статус','Помол'],rows:[['Иванов','Собран','нет'],['иванов','Собран','false'],['Иванов','Собран','0']]}],config)[0].score"),3);
 assert.equal(run("calcMain([{headers:['Статус','Помол','ФИО'],rows:[['Собран','да','Иванов']]}],config)[0].score"),3);
+assert.equal(run("calcMain([{headers:['Выходной'],rows:[]},{headers:['Не рабочий день'],rows:[['','']]}],config).length"),0);
 assert.throws(()=>run("calcMain([{headers:['Статус','Помол','Другой столбец'],rows:[['Собран','да','Иванов']]}],config)"),/ФИО/);
 assert(run("isFbsType(' ОЗОН  ФБС ')"));
 for(const type of ['ОЗОН ФБС','ВБ ФБС','ЯНДЕКС ФБС'])assert(run('isFbsType('+JSON.stringify(type)+')'));
