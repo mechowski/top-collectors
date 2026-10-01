@@ -1,5 +1,5 @@
 (() => {
-  const periodNames = {today:'Сегодня',week:'Эта неделя',month:'Этот месяц'};
+  const periodNames = {today:'День',week:'Неделя',month:'Месяц'};
   const categoryNames = {summary:'Общий рейтинг',main:'Сборка ИМ',wholesale:'Сборка опта',fbs:'Сборка ФБС'};
   const $id = id => document.getElementById(id);
   function setRoute() {
@@ -13,6 +13,7 @@
   function setPeriod(period) {
     if (!Object.hasOwn(periodNames,period)) throw new Error('Неизвестный период');
     document.body.dataset.period=period;
+    document.dispatchEvent(new Event('period-selected'));
     document.querySelectorAll('.period-control button').forEach(el=>{const active=el.dataset.period===period;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));});
     document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{const active=el.dataset.resultPeriod===period;el.classList.toggle('is-selected',active);el.setAttribute('aria-pressed',String(active));});
   }

@@ -185,7 +185,7 @@ async function fetchSheet(name, { force = false, allowEmpty = false } = {}) {
 }
 
 function wholesaleCacheKey(url) {
-  return `${SHEET_CACHE_PREFIX}${sheetId(url)}:__putevoy_list__`;
+  return `${SHEET_CACHE_PREFIX}${sheetId(url)}:${selectedWholesaleName()}`;
 }
 
 function readWholesaleCache(url) {
@@ -209,7 +209,7 @@ async function fetchWholesaleSheet({ force = false } = {}) {
   if (!force && cached?.fresh) return cached.data;
 
   try {
-    const rows = parseCsv(await fetchCsv(url, 'Путевой лист'));
+    const rows = parseCsv(await fetchCsv(url, selectedWholesaleName()));
     if (!rows.length) throw new Error('empty');
 
     const headerIndex = rows.findIndex(row => {

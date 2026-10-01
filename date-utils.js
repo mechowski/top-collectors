@@ -10,21 +10,24 @@ function sheetName(date) {
   return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
 }
 
-function periodDates(type) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  if (type === 'today') return [today];
-
-  if (type === 'month') {
-    return dates(new Date(now.getFullYear(), now.getMonth(), 1), today);
-  }
-
-  const day = (today.getDay() + 6) % 7;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - day);
-  return dates(monday, today);
+const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function moscowDate(now = new Date()) {
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
+  return new Date(Number(parts.year),Number(parts.month)-1,Number(parts.day));
 }
+const selectedPeriod = {anchor:moscowDate()};
+function selectedRange(type) {
+  const d=selectedPeriod.anchor, startMonth=new Date(d.getFullYear(),d.getMonth(),1), endMonth=new Date(d.getFullYear(),d.getMonth()+1,0);
+  const today=moscowDate();
+  const end=d.getFullYear()===today.getFullYear()&&d.getMonth()===today.getMonth()?today:endMonth;
+  if(type==='today')return {start:new Date(d),end:new Date(d)};
+  if(type==='month')return {start:startMonth,end};
+  const monday=new Date(d);monday.setDate(d.getDate()-(d.getDay()+6)%7);
+  const sunday=new Date(monday);sunday.setDate(monday.getDate()+6);
+  return {start:monday<startMonth?startMonth:monday,end:sunday>end?end:sunday};
+}
+function periodDates(type) { const range=selectedRange(type);return dates(range.start,range.end); }
+function selectedWholesaleName() {return `Путевой лист ${MONTH_NAMES[selectedPeriod.anchor.getMonth()]}`;}
 
 function isWorkday(date) {
   const day = date.getDay();
@@ -58,32 +61,7 @@ function secondWorkdayOfMonth(year, month) {
   }
 }
 
-function wholesalePeriod(type) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  if (type === 'today') {
-    const next = nextWorkday(today);
-    return { start: next, end: next };
-  }
-
-  if (type === 'week') {
-    const day = (today.getDay() + 6) % 7;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - day);
-
-    const start = nextWorkday(monday);
-    const nextMonday = new Date(monday);
-    nextMonday.setDate(monday.getDate() + 7);
-
-    return { start, end: nextMonday };
-  }
-
-  return {
-    start: secondWorkdayOfMonth(today.getFullYear(), today.getMonth()),
-    end: firstWorkdayOfMonth(today.getFullYear(), today.getMonth() + 1)
-  };
-}
+function wholesalePeriod(type) { return selectedRange(type); }
 
 function parseDateMarker(value) {
   const text = String(value ?? '').trim();
