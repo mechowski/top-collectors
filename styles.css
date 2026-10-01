@@ -52,3 +52,5 @@ body[data-period=today] .people-overall-stats [data-result-period]:not([data-res
 #adminModal button{min-height:42px}
 #adminModal .login-error{margin-top:18px}
 @media(max-width:600px){#adminModal .modal-header{padding:20px}#adminModal .settings-view{padding:18px 16px 0}#adminModal .admin-section{padding:16px}#adminModal .admin-footer{margin:0 -16px;padding:14px 16px;gap:10px}#adminModal .admin-footer button{flex:1}#adminModal .admin-section-actions button{width:100%}#adminModal .login-view{padding:22px}#adminModal .admin-subtitle{max-width:230px}}
+
+.live-period-controls{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.live-period-controls span{font-size:.875rem;color:var(--muted)}.history-controls{flex-wrap:wrap}.live-period-controls button{white-space:normal}

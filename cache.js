@@ -1,4 +1,4 @@
-const DASHBOARD_CACHE_KEY = 'topCollectorsDashboardCacheV2';
+const DASHBOARD_CACHE_KEY = 'topCollectorsDashboardCacheV3';
 const DASHBOARD_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 function dashboardCacheKey(config) {

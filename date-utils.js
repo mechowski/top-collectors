@@ -15,7 +15,8 @@ function moscowDate(now = new Date()) {
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
   return new Date(Number(parts.year),Number(parts.month)-1,Number(parts.day));
 }
-const selectedPeriod = {anchor:moscowDate()};
+const selectedPeriod = {anchor:moscowDate(),live:true};
+function syncLivePeriod(){if(selectedPeriod.live)selectedPeriod.anchor=moscowDate();}
 function selectedRange(type) {
   const d=selectedPeriod.anchor, startMonth=new Date(d.getFullYear(),d.getMonth(),1), endMonth=new Date(d.getFullYear(),d.getMonth()+1,0);
   const today=moscowDate();
@@ -24,9 +25,9 @@ function selectedRange(type) {
   if(type==='month')return {start:startMonth,end};
   const monday=new Date(d);monday.setDate(d.getDate()-(d.getDay()+6)%7);
   const sunday=new Date(monday);sunday.setDate(monday.getDate()+6);
-  return {start:monday<startMonth?startMonth:monday,end:sunday>end?end:sunday};
+  return {start:monday,end:sunday};
 }
-function periodDates(type) { const range=selectedRange(type);return dates(range.start,range.end); }
+function periodDates(type) { const range=selectedRange(type),today=moscowDate();return dates(range.start,range.end>today?today:range.end); }
 function selectedWholesaleName() {return `Путевой лист ${MONTH_NAMES[selectedPeriod.anchor.getMonth()]}`;}
 
 function isWorkday(date) {

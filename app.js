@@ -646,6 +646,7 @@ async function loadWholesaleSection() {
 }
 
 async function loadAll() {
+  if (!state.busy) syncLivePeriod();
   if (state.busy) { state.reloadRequested = true; return; }
   state.busy = true;
   state.requestType=activePeriodType();

@@ -115,7 +115,7 @@
     return bonusRequest;
   }
 
-  function periodRange(type) { return selectedRange(type); }
+  function periodRange(type) { const range=selectedRange(type),today=moscowDate();return {...range,end:range.end>today?today:range.end}; }
 
   function bonusForPerson(name, type) {
     const key = surnameKey(name), range = periodRange(type);
