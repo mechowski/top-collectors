@@ -1,4 +1,5 @@
-const CARRIERS = [{id:'yandex',name:'Яндекс',hour:16,value:'яндекс'},{id:'integral',name:'integral',hour:18,value:'integral'}];
+const CARRIERS = [{id:'yandex',name:'Яндекс',hour:16,value:'яндекс'},{id:'integral',name:'integral',hour:18,value:'integral'},{id:'cdek',name:'СДЭК',value:'сдек'},{id:'pickup',name:'Самовывоз',value:'самовывоз'}];
+const wholesaleProgressState={date:null,stats:null,error:'Подключите путевой лист.'};
 const carrierState = {date:null,stats:null,error:'Подключите таблицу сборки ИМ.',source:''};
 function carrierToday(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
@@ -10,12 +11,14 @@ function calculateCarriers(sheet, config = {}) {
   const delivery=headers.findIndex(h=>carrierHeader(h)==='доставка');
   const code=headers.findIndex(h=>carrierHeader(h)==='код');
   const configured=config.statusCol!==''&&config.statusCol!=null?Number(config.statusCol):-1;
-  const status=configured>=0&&configured<headers.length?configured:headers.findIndex(h=>carrierHeader(h)==='статус');
+  const detectedStatus=headers.findIndex(h=>carrierHeader(h)==='статус');
+  const status=detectedStatus>=0?detectedStatus:configured;
   if(delivery<0||code<0||status<0) throw new Error('Не найдены столбцы «Доставка», «Код» или «Статус».');
   return CARRIERS.map(carrier=>{
     const orders=new Map();
     for(const row of sheet.rows||[]){
-      if(carrierHeader(row[delivery])!==carrier.value)continue;
+      const deliveryValue=carrierHeader(row[delivery]);
+      if(!(carrier.id==='cdek'?['сдек','сдэк','cdek'].includes(deliveryValue):carrier.id==='pickup'?['самовывоз','самовывозы'].includes(deliveryValue):deliveryValue===carrier.value))continue;
       const key=String(row[code]??'').trim();
       if(!key||carrierHeader(key)==='код')continue;
       const assembled=carrierHeader(row[status])==='собран';
@@ -51,10 +54,10 @@ function renderCarriers(){
   const fresh=carrierState.date===carrierToday();
   const stats=fresh?carrierState.stats:null;
   document.getElementById('carrierDate').textContent=`${carrierToday()} · Москва`;
-  root.innerHTML=stats?stats.map(c=>`<article class="carrier-card"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p><div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small></article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
+  root.innerHTML=stats?stats.map(c=>`<article class="carrier-card"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p>${c.hour?`<div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small>`:''}</article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
   if (stats && typeof isAdmin === 'function' && isAdmin()) {
     root.querySelectorAll('.carrier-card').forEach((card,index)=>{
-      const c=stats[index],arrived=carrierArrival(c),button=document.createElement('button');
+      const c=stats[index];if(!c.hour)return;const arrived=carrierArrival(c),button=document.createElement('button');
       button.type='button';button.className='secondary carrier-arrival';button.textContent=arrived?'Отменить отметку':'Машина приехала';button.disabled=!c.total&&!arrived;
       button.onclick=()=>{
         if(!isAdmin())return;
@@ -65,6 +68,7 @@ function renderCarriers(){
       };card.append(button);
     });
   }
+  if(typeof renderWholesaleProgress==='function')renderWholesaleProgress();
   updateCarrierClocks();
 }
 function updateCarrierClocks(){
@@ -77,7 +81,7 @@ function updateCarrierClocks(){
 }
 document.addEventListener('DOMContentLoaded',()=>{
   const block=document.createElement('section');block.className='carrier-section';block.setAttribute('aria-label','Готовность заказов по ТК');
-  block.innerHTML='<div class="carrier-heading"><h2>Отгрузки сегодня</h2><span id="carrierDate"></span></div><div class="carrier-grid" id="carrierCards"></div>';
+  block.innerHTML='<div class="carrier-heading"><h2>Отгрузки сегодня</h2><span id="carrierDate"></span></div><div class="carrier-grid" id="carrierCards"></div><div id="wholesaleProgress"></div>';
   document.querySelector('#collectorsView .page-heading').after(block);
   renderCarriers();setInterval(updateCarrierClocks,1000);
   new MutationObserver(()=>{if(document.getElementById('settingsView').classList.contains('active'))renderCarriers();}).observe(document.getElementById('settingsView'),{attributes:true,attributeFilter:['class']});
@@ -85,3 +89,34 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 document.addEventListener('DOMContentLoaded',()=>{const tools=document.getElementById('dashboardTools'),card=document.querySelector('.carrier-section');if(tools&&card)tools.prepend(card);});
+
+function updateWholesaleProgress(parts,target){
+  wholesaleProgressState.date=carrierToday();wholesaleProgressState.stats=null;
+  try{
+    const parsed=[];let statusFound=false;
+    for(const part of parts){
+      const headers=part.sheet.headers,si=headers.findIndex(h=>carrierHeader(h)==='статус');
+      if(si<0)continue;statusFound=true;
+      const columns=resolveWholesaleColumns(headers),code=headers.findIndex(h=>/^(код|номер заказа|заказ|№ заказа|номер)$/.test(carrierHeader(h)));
+      let date=null;const progress=[];
+      for(let i=0;i<part.sheet.rows.length;i++){
+        const row=part.sheet.rows[i],marker=parseDateMarker(row[columns.nameIndex])||(parseQty(row[columns.qtyIndex])<=0?row.map(parseDateMarker).find(Boolean):null);
+        if(marker){date=marker;continue;}if(!date||sheetName(date)!==sheetName(target))continue;
+        const name=displayName(row[columns.nameIndex]);if(!name||isGarbageCollectorName(name)||name==='—'||parseQty(row[columns.qtyIndex])<=0||isFbsType(row[columns.typeIndex]))continue;
+        const id=code>=0?String(row[code]??'').trim():'';
+        progress.push({date:new Date(date),key:id||'row:'+i,assembled:carrierHeader(row[si])==='собран'});
+      }
+      parsed.push({name:part.name,progress});
+    }
+    if(!parts.some(p=>p.name===`Путевой лист ${MONTH_NAMES[target.getMonth()]}`)&&!parsed.some(p=>p.progress.length))throw Error('Путевой лист текущего рабочего периода недоступен.');
+    if(!statusFound)throw Error('Для прогресса нужен столбец «Статус» в путевом листе.');
+    const orders=new Map();for(const row of mergeWaybillRows(parsed,'progress'))orders.set(row.key,(orders.has(row.key)?orders.get(row.key):true)&&row.assembled);
+    const total=orders.size,assembled=[...orders.values()].filter(Boolean).length;
+    wholesaleProgressState.stats={total,assembled,percent:total?Math.round(100*assembled/total):0,target:sheetName(target)};wholesaleProgressState.error='';
+  }catch(error){wholesaleProgressState.error=error.message;}renderWholesaleProgress();
+}
+function renderWholesaleProgress(){
+  const root=document.getElementById('wholesaleProgress');if(!root)return;
+  const s=wholesaleProgressState.date===carrierToday()?wholesaleProgressState.stats:null;
+  root.innerHTML='<article class="carrier-card wholesale-progress-card"><div class="carrier-title"><h3>Оптовые заказы</h3><strong>'+(s&&s.total?s.percent+'%':'—')+'</strong></div>'+(s?`<div class="carrier-track" role="progressbar" aria-label="Сборка оптовых заказов" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.percent}"><span style="width:${s.percent}%"></span></div><p>${s.total?`Собрано ${s.assembled} из ${s.total} заказов`:'Сегодня нет заказов'}</p><small>Рабочий период: ${s.target}</small>`:`<p>${esc(wholesaleProgressState.error)}</p>` )+'</article>';
+}

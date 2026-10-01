@@ -519,7 +519,7 @@ function resolveWholesaleColumns(headers) {
 async function loadWholesaleData() {
   if (!state.config.wholesaleSheetUrl) return null;
 
-  const ranges=activePeriodTypes().map(wholesalePeriod),names=[...new Set(ranges.flatMap(wholesaleSheetNames))];
+  const ranges=activePeriodTypes().map(wholesalePeriod),progressTarget=nextWorkday(moscowDate()),names=[...new Set([...ranges.flatMap(wholesaleSheetNames),`Путевой лист ${MONTH_NAMES[progressTarget.getMonth()]}`])];
   const sheets=await Promise.all(names.map(async name=>{try{return {name,sheet:await fetchWholesaleSheet({name})};}catch(error){return {name,error};}}));
   const available=sheets.filter(item=>item.sheet);
   if(!available.length)throw new Error('Нет доступных месячных путевых листов.');
@@ -541,6 +541,7 @@ async function loadWholesaleData() {
     return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
   }).map(item=>item.name);
   if(typeof noteWaybillDates==='function')noteWaybillDates([...rows,...fbsRows]);
+  if(typeof updateWholesaleProgress==='function')updateWholesaleProgress(available,progressTarget);
   const wholesale = {};
   const fbs = {};
 
