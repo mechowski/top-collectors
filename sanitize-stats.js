@@ -81,7 +81,7 @@
     section.className = 'admin-section';
     section.id = 'visibilitySettings';
     section.innerHTML = `
-      <h3>Отображение блоков</h3>
+      <div class="admin-section-heading"><span class="admin-section-number" aria-hidden="true">04</span><div><h3>Отображение блоков</h3><p>Какие рейтинги видны на главной странице</p></div></div>
       <p>Настройка влияет только на отображение. Подсчёты и общая статистика продолжают учитывать все данные.</p>
       <label class="visibility-option">
         <input type="checkbox" id="showMain">

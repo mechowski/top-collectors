@@ -29,3 +29,26 @@ body[data-period=today] .people-overall-stats [data-result-period]:not([data-res
 
 .history-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:10px}.history-controls label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--muted)}.history-controls select{padding:9px 12px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}.export-controls{margin-left:auto;display:flex;align-items:flex-end;gap:10px}.carrier-card{padding:14px 16px;border-radius:12px}.carrier-title strong{font-size:1.25rem}.carrier-track{height:7px;margin:10px 0 8px}.carrier-card p{margin-bottom:8px}.carrier-timer{font-size:.875rem}.carrier-card small{font-size:.875rem;margin-top:3px}.carrier-heading{margin-bottom:8px}.carrier-section{margin-bottom:18px}.carrier-arrival{margin-top:10px;padding:7px 12px;font-size:14px}@media(max-width:760px){.export-controls{margin-left:0;width:100%;flex-wrap:wrap}.history-controls{gap:10px}.history-controls label{min-width:110px}}
 .calendar-picker{position:relative}.calendar-trigger{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.calendar-trigger>span:first-child{font-size:22px;color:var(--blue)}.calendar-popover{position:absolute;top:calc(100% + 8px);left:0;width:340px;max-width:calc(100vw - 40px);padding:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 60px #0003;z-index:20}.calendar-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px}.calendar-navigation button{font-size:24px;padding:2px 12px}.calendar-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}.calendar-weekday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}.calendar-cell{background:var(--blue-soft);color:var(--ink);padding:10px 4px;border-radius:8px;font-size:14px;min-height:38px}.calendar-cell:disabled{background:transparent;color:var(--muted);opacity:.4;cursor:default}.calendar-cell.selected{background:#315af2;color:#fff}.calendar-cell.is-today{outline:1px solid var(--blue);outline-offset:-1px}.calendar-week-list{display:grid;gap:8px;margin:14px 0}.calendar-month-choice{margin:16px 0;font-size:14px}.calendar-month-choice .calendar-cell{width:100%;padding:16px}.calendar-popover #calendarToday{margin-top:8px}[data-theme="dark"] .calendar-cell{background:var(--blue-soft);color:var(--ink)}[data-theme="dark"] .calendar-cell:disabled{background:transparent;color:var(--muted)}[data-theme="dark"] .calendar-cell.selected{background:#315af2;color:#fff}
+
+/* Admin settings: grouped sources with persistent actions. */
+#adminModal .admin-card{width:min(820px,100%);padding:0;background:var(--surface)}
+#adminModal .modal-header{padding:26px 28px 22px;margin:0;border-bottom:1px solid var(--line)}
+.admin-kicker{font-size:.75rem;font-weight:700;letter-spacing:.12em;color:var(--blue);margin-bottom:6px}
+.admin-subtitle{font-size:.875rem;color:var(--muted);margin:7px 0 0}
+#adminModal .login-view{padding:28px;max-width:500px;margin:auto}
+#adminModal .login-view h3{margin:0 0 8px;font-size:1.125rem}
+#adminModal .settings-view{padding:24px 28px 0}
+#adminModal .admin-section{border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 20px;background:var(--bg)}
+.admin-section-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.admin-section-number{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:10px;background:var(--blue-soft);color:var(--blue);font-size:.875rem;font-weight:700}
+#adminModal .admin-section-heading h3{font-size:1.125rem;margin:0 0 3px}
+#adminModal .admin-section-heading p{margin:0;font-size:.875rem}
+#adminModal .field:last-child{margin-bottom:0}
+#adminModal .field input,#adminModal .field select{min-height:46px;border-color:var(--line);background:var(--surface);color:var(--ink)}
+#adminModal .hint{font-size:.875rem;margin-bottom:0}
+.admin-section-actions{padding-top:18px;border-top:1px solid var(--line);margin-top:20px;display:flex;justify-content:flex-end}
+#adminModal .source-note{margin:0 0 20px;font-size:.875rem;overflow-wrap:anywhere}
+#adminModal .admin-footer{position:sticky;bottom:0;z-index:1;background:var(--surface);border-top:1px solid var(--line);margin:0 -28px;padding:18px 28px;justify-content:space-between;box-shadow:0 -8px 24px #08142c08}
+#adminModal button{min-height:42px}
+#adminModal .login-error{margin-top:18px}
+@media(max-width:600px){#adminModal .modal-header{padding:20px}#adminModal .settings-view{padding:18px 16px 0}#adminModal .admin-section{padding:16px}#adminModal .admin-footer{margin:0 -16px;padding:14px 16px;gap:10px}#adminModal .admin-footer button{flex:1}#adminModal .admin-section-actions button{width:100%}#adminModal .login-view{padding:22px}#adminModal .admin-subtitle{max-width:230px}}
