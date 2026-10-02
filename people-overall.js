@@ -94,9 +94,7 @@
 
     bonusRequest = (async () => {
       try {
-        const response = await fetch(csvUrl(url, bonusConfig.sheetName), { cache: 'no-store' });
-        if (!response.ok) throw new Error('bonus-fetch');
-        const rows = parseCsv(await response.text());
+        const rows = parseCsv(await fetchCsv(url,bonusConfig.sheetName));
         if (!rows.length) throw new Error('bonus-empty');
         const columns = detectBonusColumns(rows[0]);
         if (Object.values(columns).some(index => index < 0)) throw new Error('bonus-columns');
@@ -117,9 +115,20 @@
 
   function periodRange(type) { const range=selectedRange(type),today=moscowDate();return {...range,end:range.end>today?today:range.end}; }
 
-  function bonusForPerson(name, type, names) {
-    const key = surnameKey(name), range = periodRange(type);
-    return bonusRows.reduce((sum, item) => item.date >= range.start && item.date <= range.end && (item.person===personKey(name)||(!item.person.includes(' ')&&item.surname===key&&new Set(names.filter(n=>surnameKey(n)===key).map(personKey)).size===1)) ? sum + item.bonus : sum, 0);
+  function bonusTotals(names,type) {
+    const range=periodRange(type),fullNames=new Set(names.map(personKey)),surnames=new Map(),totals=new Map();let ambiguous=false;
+    for(const name of fullNames){const key=surnameKey(name);if(!surnames.has(key))surnames.set(key,new Set());surnames.get(key).add(name);}
+    for(const item of bonusRows){
+      if(item.date<range.start||item.date>range.end)continue;
+      let key=fullNames.has(item.person)?item.person:null;
+      if(!key&&!item.person.includes(' ')){
+        const candidates=surnames.get(item.surname);
+        if(candidates?.size===1)key=candidates.values().next().value;
+        else if(candidates?.size>1)ambiguous=true;
+      }
+      if(key)totals.set(key,(totals.get(key)||0)+item.bonus);
+    }
+    return {totals,ambiguous};
   }
 
   function collect(periodKey) {
@@ -134,8 +143,8 @@
     for(const row of dashboard?.main?.[periodKey]?.data||[]){add(row.name,row.score);const item=people.get(personKey(row.name));item.main={assembled:row.assembled,grinds:row.grinds,points:row.score};for(const date of row.shiftDates||[])item.shiftDates.add(date);}
     for(const row of dashboard?.wholesale?.[periodKey]?.data||[]){add(row.name,row.qty);const person=people.get(personKey(row.name));person.wholesale+=row.qty;for(const date of row.shiftDates||[])person.shiftDates.add(date);}
     for(const row of dashboard?.fbs?.[periodKey]?.data||[]){add(row.name,row.qty);const person=people.get(personKey(row.name));person.fbs+=row.qty;for(const date of row.shiftDates||[])person.shiftDates.add(date);}
-    const names=[...people.values()].map(p=>p.name);
-    const result=[...people.values()].map(person=>{const bonus=bonusForPerson(person.name,periodKey,names),total=person.totalBase+bonus,shifts=person.shiftDates.size;return {...person,shiftDates:[...person.shiftDates].sort(),bonus,total,shifts,average:shifts?total/shifts:null};});
+    const names=[...people.values()].map(p=>p.name),bonuses=bonusTotals(names,periodKey).totals;
+    const result=[...people.values()].map(person=>{const bonus=bonuses.get(personKey(person.name))||0,total=person.totalBase+bonus,shifts=person.shiftDates.size;return {...person,shiftDates:[...person.shiftDates].sort(),bonus,total,shifts,average:shifts?total/shifts:null};});
     return periodKey==='month'?monthlyRanking(result,'total'):result.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ru'));
   }
   window.getPeopleStats=collect;
@@ -161,7 +170,7 @@
 
   function render() {
     const type=activePeriodType(),range=periodRange(type);const allNames=[...new Set([...(state.dashboard?.main?.[type]?.data||[]),...(state.dashboard?.wholesale?.[type]?.data||[]),...(state.dashboard?.fbs?.[type]?.data||[])].map(p=>displayName(p.name)))];
-    const ambiguous=bonusRows.some(item=>item.date>=range.start&&item.date<=range.end&&!item.person.includes(' ')&&new Set(allNames.filter(n=>surnameKey(n)===item.surname).map(personKey)).size>1);
+    const ambiguous=bonusTotals(allNames,type).ambiguous;
     window.bonusAmbiguous=ambiguous;
     const notice=document.getElementById('ratingNotice');if(notice){const quality=document.getElementById('dataQuality');if(quality){quality.hidden=!ambiguous&&!window.bonusUnavailable;if(quality.hidden)quality.open=false;}notice.hidden=false;notice.textContent=ambiguous?'Есть корректировки с неоднозначной фамилией. Укажите полное ФИО: эти записи не включены в баллы.':window.bonusUnavailable?'Не удалось загрузить штрафы и поощрения. Итоговые баллы могут быть неполными.':'';}
 

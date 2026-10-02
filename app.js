@@ -502,12 +502,16 @@ async function loadMainData() {
 
       return [type, {
         data: (()=>{
-          const records=[];
+          const records=[],totals=new Map();
           for(const date of dateSets[type]){
-            const part=byName.get(sheetName(date));if(!part)continue;
-            for(const row of dailyStats.get(sheetName(date))||[])records.push({name:row.name,date:sheetName(date)});
+            for(const row of dailyStats.get(sheetName(date))||[]){
+              records.push({name:row.name,date:sheetName(date)});
+              const key=personKey(row.name),total=totals.get(key)||{name:row.name,assembled:0,grinds:0,score:0};
+              total.assembled+=row.assembled;total.grinds+=row.grinds;total.score+=row.score;totals.set(key,total);
+            }
           }
-          const data=withShiftMetrics(calcMain(available,state.config,weightState.multipliers),shiftDatesByPerson(records),'assembled');
+          const ranked=[...totals.values()].sort((a,b)=>b.score-a.score||b.assembled-a.assembled||b.grinds-a.grinds||a.name.localeCompare(b.name,'ru'));
+          const data=withShiftMetrics(ranked,shiftDatesByPerson(records),'assembled');
           return type==='month'?monthlyRanking(data,'assembled'):data;
         })(),
         loaded: available.length

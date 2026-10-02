@@ -10,7 +10,7 @@ function xlsxWorkbook(sheets) {
   add('xl/styles.xml',`<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.##"/></numFmts><fonts count="4"><font><sz val="11"/><color rgb="FF19263D"/><name val="Calibri"/></font><font><b/><sz val="18"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF315AF2"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF19263D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF315AF2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F4FA"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="4" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="3" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="3" fillId="4" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
   sheets.forEach((s,i)=>{
     const last=col(s.rows[4].length-1),end=s.rows.length;
-    const data=s.rows.map((row,r)=>`<row r="${r+1}" ht="${r===0?38:r===4?42:r===3?34:26}" customHeight="1">${row.map((v,c)=>{
+    const data=s.rows.map((row,r)=>`<row r="${r+1}" ht="${r===0?38:r===4?42:r===3?Math.min(150,Math.max(34,Math.ceil(String(s.rows[3][0]).length/90)*15)):26}" customHeight="1">${row.map((v,c)=>{
       const formula=v&&typeof v==='object'&&typeof v.formula==='string',numeric=typeof v==='number'&&Number.isFinite(v)||formula;
       const style=r===0?1:r<4?2:r===4?3:c===s.averageColumn?(r%2?6:7):(r%2?4:5);
       const cell=`<c r="${col(c)}${r+1}" s="${style}"`;
@@ -18,7 +18,8 @@ function xlsxWorkbook(sheets) {
     }).join('')}</row>`).join('');
     add(`xl/worksheets/sheet${i+1}.xml`,`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${end}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="36" customWidth="1"/><col min="3" max="${s.rows[4].length}" width="22" customWidth="1"/></cols><sheetData>${data}</sheetData><autoFilter ref="A5:${last}${end}"/><mergeCells count="4"><mergeCell ref="A1:${last}1"/><mergeCell ref="B2:${last}2"/><mergeCell ref="B3:${last}3"/><mergeCell ref="A4:${last}4"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`);
   });
-  const crc=data=>{let c=0xffffffff;for(const b of data){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};
+  const crcTable=xlsxWorkbook.crcTable||(xlsxWorkbook.crcTable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0;}));
+  const crc=data=>{let c=0xffffffff;for(const b of data)c=(c>>>8)^crcTable[(c^b)&255];return(c^0xffffffff)>>>0;};
   const chunks=[],central=[];let offset=0,centralSize=0;
   const header=(size)=>{const bytes=new Uint8Array(size);return{bytes,v:new DataView(bytes.buffer)};};
   for(const f of files){const sum=crc(f.data),h=header(30);h.v.setUint32(0,0x04034b50,true);h.v.setUint16(4,20,true);h.v.setUint16(6,0x800,true);h.v.setUint32(14,sum,true);h.v.setUint32(18,f.data.length,true);h.v.setUint32(22,f.data.length,true);h.v.setUint16(26,f.name.length,true);chunks.push(h.bytes,f.name,f.data);
@@ -27,11 +28,26 @@ function xlsxWorkbook(sheets) {
   const end=header(22);end.v.setUint32(0,0x06054b50,true);end.v.setUint16(8,files.length,true);end.v.setUint16(10,files.length,true);end.v.setUint32(12,centralSize,true);end.v.setUint32(16,offset,true);
   const all=[...chunks,...central,end.bytes],out=new Uint8Array(offset+centralSize+22);let pos=0;for(const b of all){out.set(b,pos);pos+=b.length;}return out;
 }
+function exportWarnings(category,type) {
+  const warnings=[];
+  if(state.lastError)warnings.push('Неполные или устаревшие данные: '+state.lastError);
+  if(category==='summary'){
+    if(window.bonusUnavailable)warnings.push('Штрафы и поощрения не загружены. Баллы рассчитаны без корректировок.');
+    if(window.bonusAmbiguous)warnings.push('Корректировки с неоднозначными фамилиями не включены.');
+  }
+  const sections=category==='summary'?['main','wholesale','fbs']:[category];
+  for(const section of sections){
+    const configured=section==='main'?state.config.sheetUrl:state.config.wholesaleSheetUrl;
+    if(configured&&!state.dashboard?.[section]?.[type])warnings.push({main:'ИМ',wholesale:'Опт',fbs:'ФБС'}[section]+': раздел не загружен.');
+  }
+  return warnings;
+}
 function exportStatsSheets(scope,category,type) {
   const range=selectedRange(type),updated=state.lastLoadedAt?new Date(state.lastLoadedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Нет обновления';
   const definitions={summary:{name:'Общий рейтинг',root:`peopleOverall${type[0].toUpperCase()+type.slice(1)}`,row:'.people-overall-row',headers:['Место','Сотрудник','Общие баллы с корректировками','Доля, %']},main:{name:'ИМ',root:periods[type].rows,row:'.row',headers:['Место','Сотрудник','Собрано','Помол','Баллы с весами']},wholesale:{name:'Опт',root:wholesalePeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']},fbs:{name:'ФБС',root:fbsPeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']}};
   const number=text=>Number(String(text).replace(/[\s\u00a0%]/g,'').replace(',','.'));
   return (scope==='all'?Object.keys(definitions):[category]).map(key=>{
+    const warnings=exportWarnings(key,type);
     const d=definitions[key],actual=key==='wholesale'||key==='fbs'?wholesalePeriod(type):range;
     let data=key==='summary'?(window.getPeopleStats?.(type)||[]):state.dashboard?.[key]?.[type]?.data||[];
     if(type==='month')data=monthlyRanking(data,key==='summary'?'total':key==='main'?'assembled':'qty');
@@ -43,18 +59,38 @@ function exportStatsSheets(scope,category,type) {
       if(monthly){const metric=key==='summary'?'total':key==='main'?'assembled':'qty';values.push(row.shifts??0);const r=index+6,numerator='C',denominator=key==='main'?'F':'D';values.push({formula:`IF(${denominator}${r}>0,${numerator}${r}/${denominator}${r},0)`,value:row.shifts?row[metric]/row.shifts:0});}
       return values;
     });
-    return {name:d.name,averageColumn:monthly?headers.length-1:null,rows:[[d.name],['Период',`${sheetName(actual.start)} — ${sheetName(actual.end)}`],['Обновлено (МСК)',updated],[monthly?'Смена — уникальная дата с записями сотрудника. Сортировка по среднему за смену.':'Результаты сборки за выбранный период.'],headers,...(records.length?records:[['Нет данных за выбранный период']])]};
+    return {name:d.name,averageColumn:monthly?headers.length-1:null,rows:[[d.name],['Период',`${sheetName(actual.start)} — ${sheetName(actual.end)}`],['Обновлено (МСК)',updated],[[monthly?'Смена — уникальная дата с записями сотрудника. Сортировка по среднему за смену.':'Результаты сборки за выбранный период.',...warnings].join(' ')],headers,...(records.length?records:[[(key==='summary'?!['main','wholesale','fbs'].some(section=>state.dashboard?.[section]?.[type]):!state.dashboard?.[key]?.[type])?'Данные отсутствуют или не загружены':'Нет данных за выбранный период']])]};
   });
 }
 (() => {
-  const button=document.getElementById('downloadStats');
-  function sync(){button.disabled=state.busy||!state.dashboard||!isPeriodLoaded(activePeriodType())||!(state.config.sheetUrl||state.config.wholesaleSheetUrl)||Boolean(state.lastError||window.bonusAmbiguous||window.bonusUnavailable);button.title=button.disabled?'Дождитесь успешной загрузки выбранного периода':'';}
+  const button=document.getElementById('downloadStats'),scope=document.getElementById('exportScope');
+  let notice=document.getElementById('exportNotice');
+  if(!notice){notice=document.createElement('p');notice.id='exportNotice';notice.className='hint';notice.setAttribute('role','status');scope.closest('.export-controls').after(notice);}
+  function availability(){
+    const type=activePeriodType(),category=document.body.dataset.category;
+    if(state.busy)return 'Дождитесь окончания обновления данных.';
+    if(!state.dashboard||!isPeriodLoaded(type))return 'Выбранный период ещё не загружен.';
+    const sections=scope.value==='all'||category==='summary'?['main','wholesale','fbs']:[category];
+    if(!sections.some(key=>state.dashboard?.[key]?.[type]))return 'Нет загруженных данных для этого отчёта.';
+    return '';
+  }
+  function sync(){
+    const reason=availability(),categories=scope.value==='all'?['summary','main','wholesale','fbs']:[document.body.dataset.category];
+    const warnings=categories.flatMap(category=>exportWarnings(category,activePeriodType()));
+    button.disabled=Boolean(reason);button.title=reason||(warnings.length?'Скачать доступные данные с предупреждениями':'Скачать Excel');
+    notice.hidden=!reason&&!warnings.length;notice.textContent=reason||(warnings.length?'Отчёт будет неполным. Причины указаны в файле.':'');
+  }
   button.onclick=()=>{
-    if(state.busy||!state.dashboard||!isPeriodLoaded(activePeriodType())||state.lastError||window.bonusAmbiguous||window.bonusUnavailable)return;
-    const type=document.body.dataset.period,category=document.body.dataset.category;
-    const sheets=exportStatsSheets(document.getElementById('exportScope').value,category,type);
-    const blob=new Blob([xlsxWorkbook(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=`Статистика_${sheetName(selectedRange(type).start)}_${sheetName(selectedRange(type).end)}.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    if(availability()){sync();return;}
+    try{
+      const type=document.body.dataset.period,category=document.body.dataset.category;
+      const sheets=exportStatsSheets(scope.value,category,type);
+      const blob=new Blob([xlsxWorkbook(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download=`Статистика_${sheetName(selectedRange(type).start)}_${sheetName(selectedRange(type).end)}.xlsx`;document.body.append(a);
+      try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch(error){console.error('Выгрузка отчёта:',error);notice.hidden=false;notice.textContent='Не удалось создать Excel. Попробуйте обновить данные и повторить выгрузку.';}
   };
-  document.addEventListener('dashboard-updated',sync);document.addEventListener('rating-updated',sync);sync();
+  scope.addEventListener('change',sync);
+  document.addEventListener('dashboard-updated',sync);document.addEventListener('rating-updated',sync);
+  document.addEventListener('category-selected',sync);sync();
 })();

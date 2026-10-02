@@ -25,6 +25,7 @@
     document.querySelectorAll('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==category);
     document.querySelectorAll('.category-tabs button').forEach(el=>{const active=el.dataset.category===category;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active));el.hidden=visibility[el.dataset.category]===false;});
     filterEmployees();
+    document.dispatchEvent(new Event('category-selected'));
   }
   function filterEmployees() {
     const query=$id('employeeSearch').value.trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
