@@ -330,7 +330,7 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
       <div class="wholesale-row ${index === 0 ? 'top1' : ''}">
         <div class="rank">${medal(index)}${index + 1}</div>
         <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="qty">${formatQty(item.qty)}</div>
+        <div class="qty">${formatQty(item.qty)}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
@@ -366,7 +366,7 @@ function renderMain(type, data, loaded) {
         <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
         <div class="num">${item.assembled}</div>
         <div class="num">${item.grinds}</div>
-        <div class="score">${item.score}</div>
+        <div class="score">${item.score}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
@@ -488,7 +488,8 @@ async function loadMainData() {
     if (typeof populateWeightColumn === 'function') populateWeightColumn();
   }
 
-  for(const [name,sheet] of byName){if(!sheet)continue;try{calcMain([sheet],state.config,weightState.multipliers);if(sheet.stale)state.dataWarnings.push(`ИМ: ${name} — устаревшие данные из кэша`);}catch(error){byName.set(name,null);state.dataWarnings.push(`ИМ: ${name} — ${error.message}`);}}
+  const dailyStats=new Map();
+  for(const [name,sheet] of byName){if(!sheet)continue;try{dailyStats.set(name,calcMain([sheet],state.config,weightState.multipliers));if(sheet.stale)state.dataWarnings.push(`ИМ: ${name} — устаревшие данные из кэша`);}catch(error){byName.set(name,null);state.dataWarnings.push(`ИМ: ${name} — ${error.message}`);}}
   if(typeof noteMainDates==='function')noteMainDates(sheets.filter(([,sheet])=>sheet?.rows?.length).map(([name])=>name));
   rememberWeightPositions(collectWeightPositions([...byName.values()].filter(Boolean)));
   if (document.getElementById('weightModal')?.classList.contains('open')) renderWeightPositions();
@@ -500,7 +501,15 @@ async function loadMainData() {
         .filter(Boolean);
 
       return [type, {
-        data: calcMain(available, state.config, weightState.multipliers),
+        data: (()=>{
+          const records=[];
+          for(const date of dateSets[type]){
+            const part=byName.get(sheetName(date));if(!part)continue;
+            for(const row of dailyStats.get(sheetName(date))||[])records.push({name:row.name,date:sheetName(date)});
+          }
+          const data=withShiftMetrics(calcMain(available,state.config,weightState.multipliers),shiftDatesByPerson(records),'assembled');
+          return type==='month'?monthlyRanking(data,'assembled'):data;
+        })(),
         loaded: available.length
       }];
     })
@@ -548,11 +557,11 @@ async function loadWholesaleData() {
   for (const type of activePeriodTypes()) {
     const period = wholesalePeriod(type);
     wholesale[type] = {
-      data: calcQuantity(rows, period.start, period.end),
+      data: (()=>{const data=withShiftMetrics(calcQuantity(rows,period.start,period.end),shiftDatesByPerson(rows.filter(row=>row.date>=period.start&&row.date<=period.end)),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
       loaded: rows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
     fbs[type] = {
-      data: calcQuantity(fbsRows, period.start, period.end),
+      data: (()=>{const data=withShiftMetrics(calcQuantity(fbsRows,period.start,period.end),shiftDatesByPerson(fbsRows.filter(row=>row.date>=period.start&&row.date<=period.end)),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
       loaded: fbsRows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
   }

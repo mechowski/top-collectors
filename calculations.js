@@ -192,3 +192,31 @@ function calcQuantity(rows, start, end) {
     .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ru'));
 }
 
+
+// A shift is a distinct date with a valid employee record, not a payroll attendance entry.
+function shiftDatesByPerson(records) {
+  const dates = new Map();
+  for (const {name, date} of records) {
+    const key=personKey(name);
+    if(!key||isGarbageCollectorName(name)||name==='—'||!date)continue;
+    if(!dates.has(key))dates.set(key,new Set());
+    dates.get(key).add(typeof date==='string'?date:sheetName(date));
+  }
+  return dates;
+}
+function withShiftMetrics(rows, dates, metric) {
+  return rows.map(row=>{
+    const shiftDates=[...(dates.get(personKey(row.name))||[])].sort(),shifts=shiftDates.length;
+    return {...row,shiftDates,shifts,average:shifts?row[metric]/shifts:null};
+  });
+}
+function monthlyRanking(rows,metric) {
+  return [...rows].sort((a,b)=>{
+    const av=a.shifts?a[metric]/a.shifts:null,bv=b.shifts?b[metric]/b.shifts:null;
+    if(av===null||bv===null)return av===bv?a.name.localeCompare(b.name,'ru'):av===null?1:-1;
+    return bv-av||b[metric]-a[metric]||a.name.localeCompare(b.name,'ru');
+  });
+}
+function formatAverage(value) {
+  return value===null||value===undefined?'—':value.toLocaleString('ru-RU',{maximumFractionDigits:2});
+}

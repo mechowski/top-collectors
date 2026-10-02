@@ -126,16 +126,17 @@
     const period = periods[periodKey], people = new Map();
     const add = (name, points = 0) => {
       name = text(name); if (!isValidName(name)) return;
-      const key=personKey(name);if (!people.has(key)) people.set(key, { name, totalBase: 0, main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0 });
+      const key=personKey(name);if (!people.has(key)) people.set(key, { name, totalBase: 0, shiftDates: new Set(), main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0 });
       people.get(key).totalBase += number(points);
     };
 
     const dashboard=state.dashboard;
-    for(const row of dashboard?.main?.[periodKey]?.data||[]){add(row.name,row.score);const item=people.get(personKey(row.name));item.main={assembled:row.assembled,grinds:row.grinds,points:row.score};}
-    for(const row of dashboard?.wholesale?.[periodKey]?.data||[]){add(row.name,row.qty);people.get(personKey(row.name)).wholesale+=row.qty;}
-    for(const row of dashboard?.fbs?.[periodKey]?.data||[]){add(row.name,row.qty);people.get(personKey(row.name)).fbs+=row.qty;}
+    for(const row of dashboard?.main?.[periodKey]?.data||[]){add(row.name,row.score);const item=people.get(personKey(row.name));item.main={assembled:row.assembled,grinds:row.grinds,points:row.score};for(const date of row.shiftDates||[])item.shiftDates.add(date);}
+    for(const row of dashboard?.wholesale?.[periodKey]?.data||[]){add(row.name,row.qty);const person=people.get(personKey(row.name));person.wholesale+=row.qty;for(const date of row.shiftDates||[])person.shiftDates.add(date);}
+    for(const row of dashboard?.fbs?.[periodKey]?.data||[]){add(row.name,row.qty);const person=people.get(personKey(row.name));person.fbs+=row.qty;for(const date of row.shiftDates||[])person.shiftDates.add(date);}
     const names=[...people.values()].map(p=>p.name);
-    return [...people.values()].map(person=>({...person,bonus:bonusForPerson(person.name,periodKey,names),total:person.totalBase+bonusForPerson(person.name,periodKey,names)})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ru'));
+    const result=[...people.values()].map(person=>{const bonus=bonusForPerson(person.name,periodKey,names),total=person.totalBase+bonus,shifts=person.shiftDates.size;return {...person,shiftDates:[...person.shiftDates].sort(),bonus,total,shifts,average:shifts?total/shifts:null};});
+    return periodKey==='month'?monthlyRanking(result,'total'):result.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ru'));
   }
   window.getPeopleStats=collect;
 
@@ -153,7 +154,7 @@
     document.getElementById('peopleDetailPeriods').innerHTML = Object.entries(periods).map(([key, period]) => {
       if(!isPeriodLoaded(key))return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label}</div><p class="hint">Выберите этот период для загрузки статистики.</p></div>`;
       const person = collect(key).find(item => item.name === name) || { main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0, bonus: 0, total: 0 };
-      return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label} · ${sheetName(selectedRange(key).start)} — ${sheetName(selectedRange(key).end)}</div><div class="people-detail-grid"><div><span>Сборка ИМ</span><b>${person.main.points.toLocaleString('ru-RU')}</b></div><div><span>Собрано</span><b>${person.main.assembled.toLocaleString('ru-RU')}</b></div><div><span>Помол</span><b>${person.main.grinds.toLocaleString('ru-RU')}</b></div><div><span>Опт</span><b>${person.wholesale.toLocaleString('ru-RU')}</b></div><div><span>ФБС</span><b>${person.fbs.toLocaleString('ru-RU')}</b></div><div class="people-detail-total"><span>Итого баллов</span><b>${person.total.toLocaleString('ru-RU')}</b></div></div></div>`;
+      return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label} · ${sheetName(selectedRange(key).start)} — ${sheetName(selectedRange(key).end)}</div><div class="people-detail-grid"><div><span>Сборка ИМ</span><b>${person.main.points.toLocaleString('ru-RU')}</b></div><div><span>Собрано</span><b>${person.main.assembled.toLocaleString('ru-RU')}</b></div><div><span>Помол</span><b>${person.main.grinds.toLocaleString('ru-RU')}</b></div><div><span>Опт</span><b>${person.wholesale.toLocaleString('ru-RU')}</b></div><div><span>ФБС</span><b>${person.fbs.toLocaleString('ru-RU')}</b></div>${key==='month'?`<div><span>Смены по данным сборки</span><b>${person.shifts??0}</b></div><div><span>Баллов за смену</span><b>${formatAverage(person.average)}</b></div>`:''}<div class="people-detail-total"><span>Итого баллов</span><b>${person.total.toLocaleString('ru-RU')}</b></div></div></div>`;
     }).join('');
     document.getElementById('peopleDetailModal').classList.add('open');
   }
@@ -171,7 +172,7 @@
       if(number)number.textContent=(state.config.sheetUrl||state.config.wholesaleSheetUrl)&&isPeriodLoaded(key)?((state.lastError||window.bonusUnavailable)&&!people.length?'—':totalPoints.toLocaleString('ru-RU')):'—';
       const markup = people.length ? people.map((person, index) => {
         const share = totalPoints !== 0 ? person.total / totalPoints * 100 : 0;
-        return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${person.total.toLocaleString('ru-RU')}</div><div class="people-overall-points">${share.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</div></div>`;
+        return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${person.total.toLocaleString('ru-RU')}</div>${key==='month'?`<div class="shift-count">${person.shifts}</div><div class="shift-average">${formatAverage(person.average)}</div>`:`<div class="people-overall-points">${share.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</div>`}</div>`;
       }).join('') : '<div class="empty">'+(!isPeriodLoaded(key)?'Период не загружен':state.lastError?'Данные недоступны или неполны':'Нет данных')+'</div>';
       if(target.innerHTML===markup)return;target.innerHTML=markup;
       target.querySelectorAll('.people-overall-row').forEach(row => {
