@@ -218,5 +218,15 @@ function monthlyRanking(rows,metric) {
   });
 }
 function formatAverage(value) {
-  return value===null||value===undefined?'—':value.toLocaleString('ru-RU',{maximumFractionDigits:2});
+  return value===null||value===undefined?'—':value.toLocaleString('ru-RU',{maximumFractionDigits:0});
+}
+
+function rankGapCells(items,index,metric) {
+  const current=metric(items[index]);
+  const gap=reference=>{
+    const target=metric(reference);
+    if(index===0||current===null||current===undefined||target===null||target===undefined||!Number.isFinite(current)||!Number.isFinite(target))return '—';
+    return '+'+Math.max(0,target-current).toLocaleString('ru-RU',{maximumFractionDigits:0});
+  };
+  return `<div class="rank-gap" aria-label="Отставание от лидера">${gap(items[0])}</div><div class="rank-gap" aria-label="Отставание от предыдущего места">${gap(items[Math.max(0,index-1)])}</div>`;
 }

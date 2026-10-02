@@ -330,7 +330,7 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
       <div class="wholesale-row ${index === 0 ? 'top1' : ''}">
         <div class="rank">${medal(index)}${index + 1}</div>
         <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="qty">${formatQty(item.qty)}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}
+        <div class="qty">${formatQty(item.qty)}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}${rankGapCells(items,index,row=>type==='month'?row.average:row.qty)}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
@@ -366,7 +366,7 @@ function renderMain(type, data, loaded) {
         <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
         <div class="num">${item.assembled}</div>
         <div class="num">${item.grinds}</div>
-        <div class="score">${item.score}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}
+        <div class="score">${item.score}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}${rankGapCells(items,index,row=>type==='month'?row.average:row.score)}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
