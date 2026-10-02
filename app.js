@@ -692,7 +692,6 @@ async function loadAll() {
         if(!state.config.wholesaleSheetUrl){for(const map of [wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES){$(map[type].rows).innerHTML='<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';$(map[type].updated).textContent='Источник не подключён';}return;}
         try{const result=await loadWholesaleData();dashboard.wholesale=result.wholesale;dashboard.fbs=result.fbs;renderQuantityData(result);}catch(error){errors.push('Путевые листы: '+error.message);if(previous?.wholesale){dashboard.wholesale=previous.wholesale;dashboard.fbs=previous.fbs;renderQuantityData(dashboard);for(const map of [wholesalePeriods,fbsPeriods])for(const type of activePeriodTypes())$(map[type].updated).textContent='Последние успешные данные · обновить не удалось';}else{renderSectionError(wholesalePeriods);renderSectionError(fbsPeriods);}}
       })(),
-      typeof window!=='undefined'&&window.refreshBonuses?window.refreshBonuses():Promise.resolve()
     ]);
     for(const outcome of outcomes)if(outcome.status==='rejected')errors.push('Ошибка обновления: '+outcome.reason.message);
     errors.push(...new Set(state.dataWarnings));if(state.wholesaleMissing.length)errors.push('Недоступна часть диапазона: '+state.wholesaleMissing.join(', '));

@@ -31,10 +31,6 @@ function xlsxWorkbook(sheets) {
 function exportWarnings(category,type) {
   const warnings=[];
   if(state.lastError)warnings.push('Неполные или устаревшие данные: '+state.lastError);
-  if(category==='summary'){
-    if(window.bonusUnavailable)warnings.push('Штрафы и поощрения не загружены. Баллы рассчитаны без корректировок.');
-    if(window.bonusAmbiguous)warnings.push('Корректировки с неоднозначными фамилиями не включены.');
-  }
   const sections=category==='summary'?['main','wholesale','fbs']:[category];
   for(const section of sections){
     const configured=section==='main'?state.config.sheetUrl:state.config.wholesaleSheetUrl;
@@ -44,7 +40,7 @@ function exportWarnings(category,type) {
 }
 function exportStatsSheets(scope,category,type) {
   const range=selectedRange(type),updated=state.lastLoadedAt?new Date(state.lastLoadedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Нет обновления';
-  const definitions={summary:{name:'Общий рейтинг',root:`peopleOverall${type[0].toUpperCase()+type.slice(1)}`,row:'.people-overall-row',headers:['Место','Сотрудник','Общие баллы с корректировками','Доля, %']},main:{name:'ИМ',root:periods[type].rows,row:'.row',headers:['Место','Сотрудник','Собрано','Помол','Баллы с весами']},wholesale:{name:'Опт',root:wholesalePeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']},fbs:{name:'ФБС',root:fbsPeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']}};
+  const definitions={summary:{name:'Общий рейтинг',root:`peopleOverall${type[0].toUpperCase()+type.slice(1)}`,row:'.people-overall-row',headers:['Место','Сотрудник','Общие баллы','Доля, %']},main:{name:'ИМ',root:periods[type].rows,row:'.row',headers:['Место','Сотрудник','Собрано','Помол','Баллы с весами']},wholesale:{name:'Опт',root:wholesalePeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']},fbs:{name:'ФБС',root:fbsPeriods[type].rows,row:'.wholesale-row',headers:['Место','Сотрудник','Количество, шт.']}};
   const number=text=>Number(String(text).replace(/[\s\u00a0%]/g,'').replace(',','.'));
   return (scope==='all'?Object.keys(definitions):[category]).map(key=>{
     const warnings=exportWarnings(key,type);
@@ -53,7 +49,7 @@ function exportStatsSheets(scope,category,type) {
     if(type==='month')data=monthlyRanking(data,key==='summary'?'total':key==='main'?'assembled':'qty');
     const total=data.reduce((sum,row)=>sum+(row.total||0),0);
     const monthly=type==='month';
-    const headers=monthly?(key==='summary'?['Место','Сотрудник','Общие баллы с корректировками','Смены','Баллов за смену']:key==='main'?[...d.headers,'Смены','Заказов за смену']:[...d.headers,'Смены','Шт. за смену']):d.headers;
+    const headers=monthly?(key==='summary'?['Место','Сотрудник','Общие баллы','Смены','Баллов за смену']:key==='main'?[...d.headers,'Смены','Заказов за смену']:[...d.headers,'Смены','Шт. за смену']):d.headers;
     const records=data.map((row,index)=>{
       const values=key==='summary'?[index+1,row.name,row.total,...(monthly?[]:[total?row.total/total*100:0])]:key==='main'?[index+1,row.name,row.assembled,row.grinds,row.score]:[index+1,row.name,row.qty];
       if(monthly){const metric=key==='summary'?'total':key==='main'?'assembled':'qty';values.push(row.shifts??0);const r=index+6,numerator='C',denominator=key==='main'?'F':'D';values.push({formula:`IF(${denominator}${r}>0,${numerator}${r}/${denominator}${r},0)`,value:row.shifts?row[metric]/row.shifts:0});}
