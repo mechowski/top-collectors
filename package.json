@@ -3,8 +3,10 @@
   "private": true,
   "scripts": {
     "start": "node server/main.mjs",
-    "setup": "node server/setup.mjs",
-    "test": "node server/run-tests.mjs"
+    "setup": "node scripts/setup.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "backup": "node scripts/backup.mjs",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "pg": "8.16.3"

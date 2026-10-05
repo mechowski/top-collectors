@@ -3,9 +3,9 @@ import {readFile} from 'node:fs/promises';
 import {randomBytes,createHash,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {Pool} from 'pg';
-import {DashboardService} from './service.mjs';
-import {workbook,requestSelection} from './engine.mjs';
-import {concurrencyLimit} from './limit.mjs';
+import {DashboardService} from './services/service.mjs';
+import {workbook,requestSelection} from './services/engine.mjs';
+import {concurrencyLimit} from './services/limit.mjs';
 const limitedFetch=concurrencyLimit();
 const scrypt=promisify(scryptCallback);
 const db=new Pool({connectionString:process.env.DATABASE_URL,max:8});
@@ -33,7 +33,7 @@ async function csv(id,sheet,query,{year=new Date().getFullYear(),force=false}={}
  }catch(error){if([400,404].includes(error.status)&&cached?.status!==200)await db.query('INSERT INTO snapshots(key,body,status) VALUES($1,$2,$3) ON CONFLICT(key) DO UPDATE SET body=$2,status=$3,fetched_at=now()',[key,error.message,error.status]);if(cached&&cached.status===200&&![400,404].includes(error.status))return {...cached,stale:true};throw error;}})();pending.set(key,job);try{return await job;}finally{pending.delete(key);}}
 const dashboards=new DashboardService(db,settings,(url,sheet,query,year,options)=>csv(sheetId(url),sheet,query,{year,...options}));
 await dashboards.initialize();dashboards.start();
-const root=new URL('../',import.meta.url);
+const root=new URL('../public/',import.meta.url);
 const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin);
  if(req.method!=='GET'&&req.headers.origin!==origin)throw fail('Недопустимый источник запроса',403);
  if(url.pathname==='/api/dashboard'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input);if(input.etag===result.etag&&!result.stale)return send({unchanged:true,updatedAt:result.updatedAt});return send(result);}
@@ -50,7 +50,7 @@ const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{
  if(url.pathname==='/api/csv'&&req.method==='GET'){const config=(await settings()).config;const id=sheetId(url.searchParams.get('url'));const allowed=[config.sheetUrl,config.wholesaleSheetUrl].filter(Boolean).map(sheetId);if(!allowed.includes(id)&&!await admin(req))throw fail('Таблица не подключена администратором',403);const sheet=url.searchParams.get('sheet')||'';const query=url.searchParams.get('query')||'';if(sheet.length>100||query.length>500)throw fail('Некорректный запрос');const requestedYear=Number(url.searchParams.get('year'))||new Date().getFullYear();if(requestedYear<2000||requestedYear>2100)throw fail('Неверный год');const result=await csv(id,sheet,query,{year:requestedYear});res.setHeader('Content-Type','text/csv; charset=utf-8');if(result.stale)res.setHeader('X-Smena-Stale','1');return res.end(result.body);}
  if(url.pathname.startsWith('/api/'))throw fail('Маршрут не найден',404);
  if(req.method!=='GET')throw fail('Метод не поддерживается',405);
- const filename=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!/^[\w-]+\.(html|css|js)$/.test(filename)||filename==='build.mjs')throw fail('Файл не найден',404);let file=await readFile(new URL(filename,root),'utf8');if(filename==='app.js')file=file.replace(/loadConfig\(\);\s*loadWeightSettings\(\);\s*updateWeightButtonVisibility\(\);\s*renderCachedDashboard\(loadDashboardData\(\)\);\s*startTimer\(\);\s*loadAll\(\);\s*$/,'');if(filename==='index.html')file=file.replace('<script src="portal.js">','<script src="local-client.js"></script><script src="portal.js">');res.setHeader('Content-Type',filename.endsWith('.html')?'text/html; charset=utf-8':filename.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');res.end(file);
+ const filename=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!/^(?:index\.html|js\/[\w-]+\.js|css\/[\w-]+\.css)$/.test(filename)||filename==='build.mjs')throw fail('Файл не найден',404);let file=await readFile(new URL(filename,root),'utf8');if(filename==='js/app.js')file=file.replace(/loadConfig\(\);\s*loadWeightSettings\(\);\s*updateWeightButtonVisibility\(\);\s*renderCachedDashboard\(loadDashboardData\(\)\);\s*startTimer\(\);\s*loadAll\(\);\s*$/,'');if(filename==='index.html')file=file.replace('<script src="js/portal.js">','<script src="js/local-client.js"></script><script src="js/portal.js">');res.setHeader('Content-Type',filename.endsWith('.html')?'text/html; charset=utf-8':filename.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');res.end(file);
  }catch(error){if(!error.status)console.error(error);send({error:error.status?error.message:'Сервер временно недоступен'},error.status||500);}});
 server.listen(3000,'0.0.0.0',()=>console.log('Смена: http://localhost:3000'));
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{clearInterval(cleanup);dashboards.stop();server.close(async()=>{await db.end();process.exit(0);});});

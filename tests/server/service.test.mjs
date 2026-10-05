@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
-import {DashboardService} from './service.mjs';
+import {DashboardService} from '../../server/services/service.mjs';
 const pg=new PGlite();
 const db={async query(sql,args){return !args&&sql.split(';').filter(s=>s.trim()).length>1?(await pg.exec(sql)).at(-1):pg.query(sql,args);},async connect(){return {...this,release(){}};}};
 let settings={config:{sheetUrl:'im',nameCol:'0',statusCol:'1',grindCol:'2'},weights:{multipliers:{кофе:1},columnIndex:3,columnHeader:'Раздел'}};

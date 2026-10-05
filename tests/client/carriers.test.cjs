@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const ctx=vm.createContext({Intl,Date,document:{getElementById(){return null;},querySelectorAll(){return[];}},localStorage:{getItem(){return null;}}});
-vm.runInContext(fs.readFileSync('carriers.js','utf8').split("document.addEventListener('DOMContentLoaded'")[0],ctx);
+vm.runInContext(fs.readFileSync('public/js/carriers.js','utf8').split("document.addEventListener('DOMContentLoaded'")[0],ctx);
 const run=s=>vm.runInContext(s,ctx);
 run(`var fixture={headers:['Код','**Доставка','Статус'],rows:[['1','Яндекс','Собран'],['1','Яндекс','В работе'],['2','Яндекс','Собран'],['3','integral','Собран'],['3','integral','Собран'],['4','Самовывоз','Собран'],['','Яндекс','Собран']]};`);
 assert.equal(run('calculateCarriers(fixture)[0].total'),2);

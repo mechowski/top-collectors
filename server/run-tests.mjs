@@ -1,2 +1,0 @@
-import {spawnSync} from 'node:child_process';
-for(const file of ['logic.test.cjs','history.test.cjs','carriers.test.cjs','audit.test.cjs','export.test.cjs','rankings.test.cjs','server/engine.test.mjs','server/service.test.mjs','server/local-client.test.cjs','server/performance.test.mjs']){const result=spawnSync(process.execPath,[file],{stdio:'inherit'});if(result.status!==0)process.exit(result.status||1);}

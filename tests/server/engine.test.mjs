@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {calculate,requestSelection,workbook,summary} from './engine.mjs';
+import {calculate,requestSelection,workbook,summary} from '../../server/services/engine.mjs';
 const config={sheetUrl:'im',wholesaleSheetUrl:'way',nameCol:'0',statusCol:'1',grindCol:'2',wholesaleNameCol:'0',wholesaleQtyCol:'1',fbsTypeCol:3};
 const settings={config,weights:{multipliers:{кофе:2},columnIndex:3,columnHeader:'Раздел'}};
 const main='ФИО Сборщика,Статус,Помол,Раздел,Доставка,Код\nАнна,Собран,Да,Кофе,яндекс,1\nАнна,Ждем,Да,Кофе,яндекс,2\nБорис,Собран,,Кофе,integral,3';

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const ctx=vm.createContext({norm:value=>String(value).trim().toLowerCase(),sheetName:date=>date.toISOString().slice(0,10)});vm.runInContext(fs.readFileSync('calculations.js','utf8'),ctx);
+const ctx=vm.createContext({norm:value=>String(value).trim().toLowerCase(),sheetName:date=>date.toISOString().slice(0,10)});vm.runInContext(fs.readFileSync('public/js/calculations.js','utf8'),ctx);
 assert.equal(vm.runInContext('formatAverage(1234.6)',ctx),'1 235');assert.equal(vm.runInContext('formatAverage(null)',ctx),'—');
 const gap=vm.runInContext('rankGapCells([{value:100},{value:90},{value:85}],2,row=>row.value)',ctx);assert(gap.includes('>+15</div>'));assert(gap.includes('>+5</div>'));
 assert(!vm.runInContext('rankGapCells([{value:100}],0,row=>row.value)',ctx).includes('+'));

@@ -6,7 +6,7 @@ const dashboard={main:{month:{data:[{name:'Анна',assembled:40,grinds:0,score
 const state={busy:false,dashboard,loadedPeriod:'all',lastError:'',lastLoadedAt:Date.now(),config:{sheetUrl:'fixture'}};
 const document={body:{dataset:{period:'month',category:'main'},append(){}},getElementById:id=>elements[id],createElement:element,addEventListener(type,fn){events.set(type,fn)}};
 const ctx=vm.createContext({state,document,window:{},console,TextEncoder,Blob,URL:{createObjectURL(blob){blobs.push(blob);return 'blob:report'},revokeObjectURL(){}},setTimeout:fn=>fn(),activePeriodType:()=>document.body.dataset.period,isPeriodLoaded:type=>type==='month',selectedRange:()=>({start:new Date(2026,9,1),end:new Date(2026,9,31)}),wholesalePeriod:()=>({start:new Date(2026,9,1),end:new Date(2026,9,31)}),sheetName:date=>date.toISOString().slice(0,10),norm:s=>String(s).trim().toLowerCase(),periods:{month:{}},wholesalePeriods:{month:{}},fbsPeriods:{month:{}}});
-vm.runInContext(fs.readFileSync('calculations.js','utf8'),ctx);vm.runInContext(fs.readFileSync('export.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('public/js/calculations.js','utf8'),ctx);vm.runInContext(fs.readFileSync('public/js/export.js','utf8'),ctx);
 (async()=>{
  assert.equal(elements.downloadStats.disabled,false);elements.downloadStats.onclick();assert.equal(blobs.length,1);assert.equal(downloads.length,1);
  const sheets=vm.runInContext('exportStatsSheets("selected","main","month")',ctx);assert.equal(sheets[0].rows[5][1],'Анна');assert.equal(sheets[0].rows[5][6].value,40);assert.equal(sheets[0].rows[6][6].value,20);
