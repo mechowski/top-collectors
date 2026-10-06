@@ -28,6 +28,7 @@ function dripsRequest(request) {
     if(action==='logout'){if(typeof request.token==='string')CacheService.getScriptCache().remove('session:'+request.token);return {ok:true};}
     var role=role_(request.token);
     if(action==='list')return list_(role);
+    if(action==='configure')return configure_(request,role);
     if(action==='update')return update_(request,role);
     fail_('INVALID','Неизвестное действие.');
   }catch(error){return {ok:false,code:error.dripsCode||'SERVER',error:error.dripsCode?error.message:'Не удалось обработать запрос. Проверьте настройки приложения и журнал Apps Script.'};}
@@ -50,7 +51,13 @@ function login_(request) {
     if(difference){cache.put(key,String(count+1),300);fail_('UNAUTHORIZED','Неверный пароль.');}
     cache.remove(key);
     var token=Utilities.getUuid()+Utilities.getUuid();cache.put('session:'+token,request.role,21600);
-    var result=list_(request.role);result.token=token;return result;
+    var result;
+    try{result=list_(request.role);}catch(error){
+      if(request.role!=='admin'){cache.remove('session:'+token);throw error;}
+      // Allow an authenticated administrator to repair an unavailable source.
+      result={ok:true,role:'admin',rows:[],source:source_(),loadError:error.dripsCode?error.message:'Источник недоступен. Проверьте доступ владельца скрипта или сохраните другую ссылку в подключении.'};
+    }
+    result.token=token;return result;
   }finally{lock.releaseLock();}
 }
 function role_(token) {
@@ -60,18 +67,35 @@ function role_(token) {
   if(role!=='admin'&&role!=='user')fail_('UNAUTHORIZED','Сеанс завершён. Войдите снова.');
   return role;
 }
-function sheet_() {
+function source_(sheet) {
   var props=PropertiesService.getScriptProperties();
-  var id=props.getProperty('SPREADSHEET_ID')||'1grMYgcReWRa0TXhF7xTlIao08Im7lytHY-MOwvyP6pk';
-  var gid=Number(props.getProperty('SHEET_GID')||'1554425948');
-  var sheet=SpreadsheetApp.openById(id).getSheets().filter(function(s){return s.getSheetId()===gid;})[0];
-  if(!sheet)fail_('CONFIG','Вкладка склада не найдена. Проверьте SHEET_GID.');
+  var id=sheet?sheet.getParent().getId():props.getProperty('SPREADSHEET_ID')||'1grMYgcReWRa0TXhF7xTlIao08Im7lytHY-MOwvyP6pk';
+  var gid=sheet?sheet.getSheetId():Number(props.getProperty('SHEET_GID')||'1554425948');
+  return {id:id,gid:gid,url:'https://docs.google.com/spreadsheets/d/'+id+'/edit?gid='+gid+'#gid='+gid};
+}
+function sheet_(source) {
+  source=source||source_();
+  var sheet=SpreadsheetApp.openById(source.id).getSheets().filter(function(s){return s.getSheetId()===source.gid;})[0];
+  if(!sheet)fail_('CONFIG','Вкладка склада не найдена. Проверьте ссылку и номер gid.');
   return sheet;
 }
-function schema_(values) {
+function configure_(request,role) {
+  if(role!=='admin')fail_('FORBIDDEN','Изменить источник может только администратор.');
+  var source=request.source;
+  if(!source||typeof source.id!=='string'||!/^[-\w]+$/.test(source.id)||!Number.isSafeInteger(source.gid)||source.gid<0)fail_('INVALID','Неверная ссылка на таблицу.');
+  var lock=LockService.getScriptLock();if(!lock.tryLock(10000))fail_('BUSY','Сейчас выполняется другое изменение. Повторите позже.');
+  try{
+    // Validate access and automatically resolve columns before changing shared settings.
+    var data=read_(sheet_(source),true),props=PropertiesService.getScriptProperties();
+    props.setProperties({SPREADSHEET_ID:source.id,SHEET_GID:String(source.gid)});
+    props.deleteProperty('COLUMN_MAP');props.deleteProperty('HEADER_ROW');
+    return list_(role,data);
+  }finally{lock.releaseLock();}
+}
+function schema_(values,automatic) {
   var props=PropertiesService.getScriptProperties(),mapping={};
-  try{mapping=JSON.parse(props.getProperty('COLUMN_MAP')||'{}');}catch(e){fail_('CONFIG','COLUMN_MAP должен содержать корректный JSON.');}
-  var headerRow=Number(props.getProperty('HEADER_ROW')||0),columns;
+  try{mapping=JSON.parse(automatic?'{}':props.getProperty('COLUMN_MAP')||'{}');}catch(e){fail_('CONFIG','COLUMN_MAP должен содержать корректный JSON.');}
+  var headerRow=Number(automatic?0:props.getProperty('HEADER_ROW')||0),columns;
   function match(row) {
     var result={},used={};
     DRIPS_FIELDS.forEach(function(field){
@@ -91,23 +115,23 @@ function schema_(values) {
   if(!columns)fail_('SCHEMA','Не удалось однозначно определить 9 столбцов. Проверьте заголовки или настройте HEADER_ROW и COLUMN_MAP в свойствах Apps Script.');
   return {headerRow:headerRow,columns:columns};
 }
-function version_(values,formulas){return digest_(JSON.stringify([values.map(function(v){return v instanceof Date?v.toISOString():v;}),formulas]));}
-function read_(sheet) {
+function version_(values,formulas,sheet){return digest_(JSON.stringify([sheet.getParent().getId(),sheet.getSheetId(),values.map(function(v){return v instanceof Date?v.toISOString():v;}),formulas]));}
+function read_(sheet,automatic) {
   var range=sheet.getDataRange(),raw=range.getValues(),display=range.getDisplayValues(),formulas=range.getFormulas();
-  return {sheet:sheet,raw:raw,display:display,formulas:formulas,schema:schema_(display)};
+  return {sheet:sheet,raw:raw,display:display,formulas:formulas,schema:schema_(display,automatic)};
 }
 function list_(role,data) {
   data=data||read_(sheet_());var fields=DRIPS_FIELDS.filter(function(f){return role==='admin'||!f.private;}),rows=[];
   for(var i=data.schema.headerRow;i<data.raw.length;i++){
     if(!String(data.display[i][data.schema.columns.name]||'').trim())continue;
-    var row={row:i+1,version:version_(data.raw[i],data.formulas[i]),locked:[]};
+    var row={row:i+1,version:version_(data.raw[i],data.formulas[i],data.sheet),locked:[]};
     fields.forEach(function(field){var column=data.schema.columns[field.key],raw=data.raw[i][column];
       // Quantities are numeric independent of spreadsheet display formatting.
       row[field.key]=field.kind==='number'&&typeof raw==='number'?raw:field.kind==='date'&&raw instanceof Date?Utilities.formatDate(raw,data.sheet.getParent().getSpreadsheetTimeZone(),'dd.MM.yyyy'):data.display[i][column];
       if(data.formulas[i][column])row.locked.push(field.key);
     });rows.push(row);
   }
-  return {ok:true,role:role,rows:rows};
+  return {ok:true,role:role,rows:rows,source:source_(data.sheet)};
 }
 function validate_(value,field,sheet) {
   if(field.kind==='number'){
@@ -132,7 +156,7 @@ function update_(request,role) {
   try{
     var sheet=sheet_(),data=read_(sheet),i=request.row-1;
     if(i<data.schema.headerRow||i>=data.raw.length||!String(data.display[i][data.schema.columns.name]||'').trim())fail_('CONFLICT','Позиция удалена или перемещена. Обновите данные.');
-    if(version_(data.raw[i],data.formulas[i])!==request.version)fail_('CONFLICT','Позиция уже изменилась. Закройте окно, обновите данные и повторите изменение.');
+    if(version_(data.raw[i],data.formulas[i],data.sheet)!==request.version)fail_('CONFLICT','Позиция уже изменилась. Закройте окно, обновите данные и повторите изменение.');
     var edits=[];
     keys.forEach(function(key){
       var field=DRIPS_FIELDS.filter(function(f){return f.key===key;})[0];

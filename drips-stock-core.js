@@ -39,5 +39,13 @@
         return (descending?-result:result)||(a.row-b.row);
       });
   }
-  root.DripsStock={fields,visibleFields,editableFields,normalize,numeric,dateInput,select};
+  function spreadsheetURL(value) {
+    let url;try{url=new URL(String(value).trim());}catch{throw new Error('Укажите ссылку на Google Таблицу.');}
+    const match=url.pathname.match(/^\/spreadsheets\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    const hash=new URLSearchParams(url.hash.slice(1));
+    const gid=hash.get('gid')??url.searchParams.get('gid')??'0';
+    if(url.protocol!=='https:'||url.hostname!=='docs.google.com'||url.username||url.password||!match||!/^\d+$/.test(gid)||!Number.isSafeInteger(Number(gid)))throw new Error('Нужна ссылка https://docs.google.com/spreadsheets/d/… с номером вкладки gid.');
+    return {id:match[1],gid:Number(gid),url:`https://docs.google.com/spreadsheets/d/${match[1]}/edit?gid=${Number(gid)}#gid=${Number(gid)}`};
+  }
+  root.DripsStock={fields,visibleFields,editableFields,normalize,numeric,dateInput,select,spreadsheetURL};
 })(globalThis);

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-const presentation=vm.createContext({Intl});vm.runInContext(fs.readFileSync('drips-stock-core.js','utf8'),presentation);const core=presentation.DripsStock;
+const presentation=vm.createContext({Intl,URL,URLSearchParams});vm.runInContext(fs.readFileSync('drips-stock-core.js','utf8'),presentation);const core=presentation.DripsStock;
 const rows=[{row:2,type:'Кофе',name:'Дрип 10',workshopStock:'1 200',workshopDate:'02.10.2026',workshopAddress:'Цех',remoteAddress:'Секрет'}, {row:3,type:'Чай',name:'Дрип 2',workshopStock:'25',workshopDate:'30.09.2026',workshopAddress:'Склад'}, {row:4,type:'Кофе',name:'Ёлка',workshopStock:'',workshopDate:''}];
 const ids=list=>Array.from(list,r=>r.row);
 assert.deepEqual(ids(core.select(rows,{sort:'name'})),[3,2,4]);
@@ -11,12 +11,17 @@ assert.deepEqual(ids(core.select(rows,{query:'Секрет',role:'user'})),[]);
 assert.deepEqual(ids(core.select(rows,{query:'Секрет',role:'admin'})),[2]);
 assert.equal(core.visibleFields('user').length,6);assert.equal(core.visibleFields('admin').length,9);assert.equal(core.editableFields('user').length,3);assert.equal(core.editableFields('viewer').length,0);
 assert.equal(core.numeric('1 200,5'),1200.5);assert.equal(core.numeric('нет'),null);
+assert.equal(core.spreadsheetURL('https://docs.google.com/spreadsheets/d/example/edit?gid=7#gid=8').gid,8);
+assert.equal(core.spreadsheetURL('https://docs.google.com/spreadsheets/d/example/edit').gid,0);
+assert.throws(()=>core.spreadsheetURL('https://evil.example/spreadsheets/d/example/edit'),/Нужна ссылка/);
+assert.throws(()=>core.spreadsheetURL('https://docs.google.com/spreadsheets/d/example/edit?gid=bad'),/Нужна ссылка/);
+
 const headers=['Тип','Наименование','Сток цех','Дата сток цех','Адрес','Итого на утро','Кол-во дальний','Дата дальний','Адрес дальний'];
 let values=[headers.slice(),['Кофе','Дрип',10,'01.10.2026','Цех',30,20,'01.10.2026','Секрет']],formulas=[headers.map(()=>''),headers.map(()=> '')];formulas[1][5]='=C2+G2';
 let writes=0,locked=false;
 const props={ADMIN_PASSWORD:'admin-password-12345',USER_PASSWORD:'user-password-12345'},cache=new Map();
-const sheet={getSheetId:()=>1554425948,getParent:()=>({getSpreadsheetTimeZone:()=> 'UTC'}),getDataRange:()=>({getValues:()=>values.map(r=>r.slice()),getDisplayValues:()=>values.map(r=>r.map(String)),getFormulas:()=>formulas.map(r=>r.slice())}),getRange:(row,col,height,width)=>({setValues:batch=>{assert.equal(height,1);assert.equal(col,1);assert.equal(width,9);writes++;values[row-1]=batch[0].map((v,i)=>typeof v==='string'&&v.startsWith('=')?values[row-1][i]:v);formulas[row-1]=batch[0].map(v=>typeof v==='string'&&v.startsWith('=')?v:'');}})};
-const context=vm.createContext({Date,PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]||null})},CacheService:{getScriptCache:()=>({get:key=>cache.get(key)||null,put:(key,value)=>cache.set(key,value),remove:key=>cache.delete(key)})},LockService:{getScriptLock:()=>({tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{locked=false;}})},SpreadsheetApp:{openById:()=>({getSheets:()=>[sheet]}),flush:()=>{}},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,text)=>Array.from(crypto.createHash('sha256').update(text).digest()),getUuid:()=>crypto.randomUUID(),parseDate:text=>new Date(text+'T00:00:00Z'),formatDate:(date,zone,format)=>format==='dd.MM.yyyy'?date.toISOString().slice(0,10).split('-').reverse().join('.'):date.toISOString().slice(0,10)}});
+const sheet={getSheetId:()=>1554425948,getParent:()=>({getSpreadsheetTimeZone:()=> 'UTC',getId:()=>props.SPREADSHEET_ID||'1grMYgcReWRa0TXhF7xTlIao08Im7lytHY-MOwvyP6pk'}),getDataRange:()=>({getValues:()=>values.map(r=>r.slice()),getDisplayValues:()=>values.map(r=>r.map(String)),getFormulas:()=>formulas.map(r=>r.slice())}),getRange:(row,col,height,width)=>({setValues:batch=>{assert.equal(height,1);assert.equal(col,1);assert.equal(width,9);writes++;values[row-1]=batch[0].map((v,i)=>typeof v==='string'&&v.startsWith('=')?values[row-1][i]:v);formulas[row-1]=batch[0].map(v=>typeof v==='string'&&v.startsWith('=')?v:'');}})};
+const context=vm.createContext({Date,PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]||null,setProperties:entries=>Object.assign(props,entries),deleteProperty:key=>delete props[key]})},CacheService:{getScriptCache:()=>({get:key=>cache.get(key)||null,put:(key,value)=>cache.set(key,value),remove:key=>cache.delete(key)})},LockService:{getScriptLock:()=>({tryLock:()=>{if(locked)return false;locked=true;return true;},releaseLock:()=>{locked=false;}})},SpreadsheetApp:{openById:()=>({getSheets:()=>[sheet]}),flush:()=>{}},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,text)=>Array.from(crypto.createHash('sha256').update(text).digest()),getUuid:()=>crypto.randomUUID(),parseDate:text=>new Date(text+'T00:00:00Z'),formatDate:(date,zone,format)=>format==='dd.MM.yyyy'?date.toISOString().slice(0,10).split('-').reverse().join('.'):date.toISOString().slice(0,10)}});
 vm.runInContext(fs.readFileSync('integrations/drips-stock/Code.gs','utf8'),context);
 const request=data=>context.dripsRequest(data);
 let result=request({action:'list'});assert.equal(result.ok,true);assert.equal(result.role,'viewer');assert.equal(result.rows.length,1);assert.equal('remoteStock' in result.rows[0],false);assert.equal('remoteAddress' in result.rows[0],false);
@@ -35,6 +40,17 @@ assert.equal(request({action:'update',token:admin.token,row:2,version,patch:{mor
 result=request({action:'update',token:user.token,row:2,version,patch:{workshopStock:12,workshopAddress:'Цех Б',workshopDate:'2026-10-03'}});assert.equal(result.ok,true);assert.equal(writes,1);assert.equal(values[1][2],12);assert.equal(values[1][4],'Цех Б');assert.equal(formulas[1][5],'=C2+G2');assert.equal(values[1][6],20);assert.equal('remoteAddress' in result.rows[0],false);assert.equal(values[1][3].toISOString().slice(0,10),'2026-10-03');assert.equal(result.rows[0].workshopDate,'03.10.2026');
 assert.equal(request({action:'update',token:user.token,row:2,version,patch:{workshopStock:50}}).code,'CONFLICT');assert.equal(writes,1);
 version=result.rows[0].version;result=request({action:'update',token:admin.token,row:2,version,patch:{remoteStock:40,remoteAddress:'Дальний Б',type:'Чай',name:'Дрип новый'}});assert.equal(result.ok,true);assert.equal(result.rows[0].remoteStock,40);assert.equal(result.rows[0].type,'Чай');assert.equal(writes,2);
+const beforeSwitch=result.rows[0].version;
+const source={id:'new-spreadsheet',gid:1554425948};
+assert.equal(request({action:'configure',token:user.token,source}).code,'FORBIDDEN');
+assert.equal(request({action:'configure',token:admin.token,source:{id:'invalid/id',gid:0}}).code,'INVALID');
+assert.equal(request({action:'configure',token:admin.token,source:{id:'new-spreadsheet',gid:999}}).code,'CONFIG');
+assert.equal(props.SPREADSHEET_ID,undefined);
+const oldHeaders=values[0];values[0]=['Unknown'];
+const repairLogin=request({action:'login',role:'admin',password:props.ADMIN_PASSWORD});assert.equal(repairLogin.ok,true);assert.equal(repairLogin.rows.length,0);assert.match(repairLogin.loadError,/9 столбцов/);assert.equal(request({action:'login',role:'user',password:props.USER_PASSWORD}).code,'SCHEMA');
+assert.equal(request({action:'configure',token:admin.token,source}).code,'SCHEMA');assert.equal(props.SPREADSHEET_ID,undefined);values[0]=oldHeaders;
+result=request({action:'configure',token:admin.token,source});assert.equal(result.ok,true);assert.equal(result.source.id,'new-spreadsheet');assert.equal(props.SPREADSHEET_ID,'new-spreadsheet');assert.notEqual(result.rows[0].version,beforeSwitch);
+assert.equal(request({action:'update',token:admin.token,row:2,version:beforeSwitch,patch:{workshopStock:10}}).code,'CONFLICT');assert.equal(writes,2);
 request({action:'logout',token:admin.token});assert.equal(request({action:'list',token:admin.token}).code,'UNAUTHORIZED');
 // Schema reordering, duplicate headings, explicit overrides and header-row offset.
 const reordered=headers.slice().reverse();assert.equal(context.schema_([reordered]).columns.name,7);
@@ -44,4 +60,4 @@ props.HEADER_ROW='2';assert.equal(context.schema_([['Описание'],duplicat
 props.HEADER_ROW='0';delete props.COLUMN_MAP;
 for(let i=0;i<10;i++)assert.equal(request({action:'login',role:'admin',password:'wrong'}).code,'UNAUTHORIZED');
 assert.equal(request({action:'login',role:'admin',password:props.ADMIN_PASSWORD}).code,'RATE_LIMIT');
-console.log('PASS: drips search/sorting, role isolation, server authorization, atomic validation, version conflicts, preserved formulas, calendar validation, schema mapping and login limits.');
+console.log('PASS: drips search/sorting, role isolation, server authorization, atomic validation, version conflicts, preserved formulas, calendar validation, schema mapping, validated admin-only source switching and login limits.');

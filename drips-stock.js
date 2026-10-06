@@ -1,11 +1,13 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id),core=DripsStock;
-  const endpointKey='dripsStockEndpointV1';
+  const endpointKey='dripsStockEndpointV1',sourceKey='dripsStockSourceV1';
+  const defaultSource='https://docs.google.com/spreadsheets/d/1grMYgcReWRa0TXhF7xTlIao08Im7lytHY-MOwvyP6pk/edit?gid=1554425948#gid=1554425948';
+  let sourceUrl=defaultSource,activeSource='';
   let endpoint='',role='viewer',token='',rows=[],descending=false,busy=false,loaded=false,editing=null,generation=0;
   let frame=null,peer=null,peerOrigin='',nonce='',ready=null,readyResolve=null,readyReject=null,readyTimer=null;
   const pending=new Map();
-  try{endpoint=localStorage.getItem(endpointKey)||'';}catch{}
+  try{endpoint=localStorage.getItem(endpointKey)||'';sourceUrl=core.spreadsheetURL(localStorage.getItem(sourceKey)||defaultSource).url;}catch{}
   function endpointURL(value) {
     const url=new URL(value);
     if(url.protocol!=='https:'||url.hostname!=='script.google.com'||!/^\/macros\/s\/[\w-]+\/exec$/.test(url.pathname)||url.username||url.password||url.search||url.hash)throw new Error('Нужен адрес опубликованного приложения: https://script.google.com/macros/s/…/exec');
@@ -59,16 +61,20 @@
     $('dripsRefresh').disabled=busy||!endpoint;$('dripsAccount').disabled=busy||!endpoint;$('dripsConnect').disabled=busy;$('dripsSave').disabled=busy;
     const selected=$('dripsSort').value||'name';$('dripsSort').replaceChildren(...fields().map(f=>{const option=cell('option',f.label);option.value=f.key;return option;}));
     $('dripsSort').value=fields().some(f=>f.key===selected)?selected:'name';
+    $('dripsSourceLink').href=activeSource||sourceUrl;
+    $('dripsSourceLink').title=activeSource?'Текущий источник данных':'Сохранённая таблица; чтение ожидает подключения скрипта';
     $('dripsDirection').textContent=descending?'↓ По убыванию':'↑ По возрастанию';
   }
   function accept(result) {
     if(!Array.isArray(result.rows)||!['viewer','user','admin'].includes(result.role))throw new Error('Неверный ответ приложения склада.');
-    role=result.role;rows=result.rows;loaded=true;
+    role=result.role;rows=result.rows;loaded=!result.loadError;
+    if(result.source?.url)activeSource=core.spreadsheetURL(result.source.url).url;
     const type=$('dripsType').value;
     const types=[...new Set(rows.map(r=>r.type).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
     const all=cell('option','Все типы');all.value='';$('dripsType').replaceChildren(all,...types.map(value=>{const option=cell('option',value);option.value=value;return option;}));
     $('dripsType').value=types.includes(type)?type:'';
-    $('dripsSync').textContent=`Обновлено ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;
+    if(result.loadError)notice(result.loadError);
+    $('dripsSync').textContent=result.loadError?'Не удалось прочитать источник':`Обновлено ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;
     updateControls();render();
   }
   function render() {
@@ -116,13 +122,28 @@
   });
   $('dripsConnectionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(busy)return;
-    try{endpointURL($('dripsEndpoint').value.trim());}catch(error){$('dripsConnectionError').textContent=error.message;return;}
-    resetBridge();endpoint=$('dripsEndpoint').value.trim();try{localStorage.setItem(endpointKey,endpoint);}catch{}
-    rows=[];loaded=false;revoke();modal('dripsConnectionModal',false);await refresh();
+    let source,nextEndpoint=$('dripsEndpoint').value.trim();
+    try{source=core.spreadsheetURL($('dripsSheetUrl').value);if(nextEndpoint)endpointURL(nextEndpoint);}catch(error){$('dripsConnectionError').textContent=error.message;return;}
+    const sameEndpoint=nextEndpoint===endpoint;
+    if(sameEndpoint&&endpoint&&activeSource&&source.url!==activeSource){
+      if(role!=='admin'){$('dripsConnectionError').textContent='Для смены общего источника войдите в склад как администратор.';return;}
+      busy=true;updateControls();$('dripsConnectionError').textContent='Проверка таблицы и столбцов…';
+      try{const result=await rpc('configure',{token,source});accept(result);}
+      catch(error){if(error.code==='UNAUTHORIZED')revoke();$('dripsConnectionError').textContent=error.message;return;}
+      finally{busy=false;updateControls();render();}
+    }
+    sourceUrl=source.url;
+    let stored=true;try{localStorage.setItem(sourceKey,sourceUrl);localStorage.setItem(endpointKey,nextEndpoint);}catch{stored=false;}
+    if(!sameEndpoint){resetBridge();endpoint=nextEndpoint;activeSource='';rows=[];loaded=false;revoke();}
+    modal('dripsConnectionModal',false);
+    if(!endpoint){$('dripsSync').textContent='Ссылка сохранена · ожидается скрипт';notice(stored?'Ссылка на таблицу сохранена. Добавьте адрес Apps Script, когда он будет готов.':'Ссылка выбрана для текущей страницы. Браузер не разрешил сохранение настроек.');updateControls();render();return;}
+    await refresh();
+    if(activeSource&&sourceUrl!==activeSource)notice('Ссылка сохранена. Для применения нового источника войдите как администратор и снова сохраните подключение.');
+    else if(!stored)notice('Браузер не разрешил сохранение настроек. Подключение действует до перезагрузки страницы.');
   });
   $('dripsLoginForm').addEventListener('submit',async event=>{
     event.preventDefault();if(busy)return;busy=true;updateControls();$('dripsLoginError').textContent='';const password=$('dripsPassword').value;$('dripsPassword').value='';
-    try{const result=await rpc('login',{role:$('dripsLoginRole').value,password});token=result.token;accept(result);modal('dripsLoginModal',false);notice();}
+    try{const result=await rpc('login',{role:$('dripsLoginRole').value,password});token=result.token;accept(result);modal('dripsLoginModal',false);notice(result.loadError||'');}
     catch(error){$('dripsLoginError').textContent=error.message;}
     finally{busy=false;updateControls();render();}
   });
@@ -130,7 +151,7 @@
     if(role==='viewer'){$('dripsLoginError').textContent='';modal('dripsLoginModal',true);return;}
     const oldToken=token;revoke();notice();rpc('logout',{token:oldToken}).catch(()=>{});await refresh();
   };
-  $('dripsConnect').onclick=()=>{$('dripsEndpoint').value=endpoint;$('dripsConnectionError').textContent='';modal('dripsConnectionModal',true);};
+  $('dripsConnect').onclick=()=>{$('dripsEndpoint').value=endpoint;$('dripsSheetUrl').value=sourceUrl;$('dripsConnectionError').textContent='';modal('dripsConnectionModal',true);};
   $('dripsRefresh').onclick=refresh;
   $('dripsSearch').addEventListener('input',render);$('dripsType').addEventListener('change',render);$('dripsSort').addEventListener('change',()=>{updateControls();render();});
   $('dripsDirection').onclick=()=>{descending=!descending;updateControls();render();};
