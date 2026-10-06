@@ -1,3 +1,7 @@
 dist/
 node_modules/
 .sites-runtime/
+.env
+backups/
+
+.DS_Store

@@ -1,0 +1,1 @@
+export function concurrencyLimit(max=4,capacity=128){let active=0;const queue=[];return async task=>{if(active>=max){if(queue.length>=capacity)throw Object.assign(Error('Очередь синхронизации заполнена'),{status:503});await new Promise(resolve=>queue.push(resolve));}active++;try{return await task();}finally{active--;queue.shift()?.();}};}

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {calculate,requestSelection,workbook,summary} from '../../server/services/engine.mjs';
+const config={sheetUrl:'im',wholesaleSheetUrl:'way',nameCol:'0',statusCol:'1',grindCol:'2',wholesaleNameCol:'0',wholesaleQtyCol:'1',fbsTypeCol:3};
+const settings={config,weights:{multipliers:{кофе:2},columnIndex:3,columnHeader:'Раздел'}};
+const main='ФИО Сборщика,Статус,Помол,Раздел,Доставка,Код\nАнна,Собран,Да,Кофе,яндекс,1\nАнна,Ждем,Да,Кофе,яндекс,2\nБорис,Собран,,Кофе,integral,3';
+const way='ФИО,Кол-во шт в заказе,Статус,Тип,Код\n06.10.2026,,,,\nАнна,10,Собран,Опт,11\nБорис,5,Ждем,ЯНДЕКС ФБС,12\nБорис,100,,НЕ ФБС,13';
+const calls=[];const reader=async(url,name)=>{calls.push(name);return {body:url==='im'?main:way};};
+const selection=requestSelection({live:false,anchor:'05.10.2026',type:'today'});
+const result=await calculate(settings,selection,reader);assert.deepEqual(result.errors,[]);assert.equal(result.dashboard.main.today.data[0].score,6);assert.equal(result.dashboard.main.today.data[0].assembled,1);assert.equal(result.dashboard.wholesale.today.data.find(x=>x.name==='Анна').qty,10);assert.equal(result.dashboard.fbs.today.data[0].qty,5);assert.equal(result.dashboard.summary.today.find(x=>x.name==='Анна').shifts,1);assert.equal(result.dashboard.summary.today.find(x=>x.name==='Анна').total,16);const progressMatchesFixture=result.wholesaleProgress.stats.target==='06.10.2026';assert.equal(result.wholesaleProgress.stats.assembled,progressMatchesFixture?1:0);assert.equal(result.wholesaleProgress.stats.total,progressMatchesFixture?2:0);assert.deepEqual(result.dashboard.summary.today.find(x=>x.name==='Анна').shiftDates,['05.10.2026']);
+result.updatedAt=Date.now();const bytes=workbook(result,selection,'all','summary');assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);assert(Buffer.from(bytes).includes(Buffer.from('formatCode="0"')));
+assert.throws(()=>requestSelection({live:false,anchor:'31.02.2026'}));
+const month=await calculate(settings,requestSelection({live:false,anchor:'15.09.2026',type:'month'}),async(url,name)=>{if(url==='im'){if(name!=='01.09.2026'&&name!=='02.09.2026')throw Object.assign(Error('missing'),{status:404});return {body:name==='01.09.2026'?main:'ФИО Сборщика,Статус,Помол,Раздел\nАнна,Собран,,Кофе'};}return {body:'ФИО,Кол-во шт в заказе,Статус,Тип\n01.10.2026,,,\nАнна,7,Собран,Опт'};});assert.equal(month.dashboard.wholesale.month.data[0].qty,7);assert.equal(month.dashboard.main.month.data.find(x=>x.name==='Анна').shifts,2);assert.equal(month.dashboard.main.month.data.find(x=>x.name==='Анна').average,1);
+const ranked=summary({main:{month:{data:[{name:'А',score:100,shiftDates:['1','2']},{name:'Б',score:120,shiftDates:['1','2','3','4']}]}},wholesale:{},fbs:{}},'month');assert.equal(ranked[0].name,'А');
+console.log('PASS: server parity, strict FBS, weighted grind, shifts union, monthly boundary, XLSX and invalid dates');

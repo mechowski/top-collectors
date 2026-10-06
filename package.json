@@ -1,0 +1,21 @@
+{
+  "name": "smena-local-server",
+  "private": true,
+  "scripts": {
+    "start": "node server/main.mjs",
+    "setup": "node scripts/setup.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "backup": "node scripts/backup.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "linkedom": "0.18.13"
+  }
+}

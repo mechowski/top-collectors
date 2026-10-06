@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
 const memory=new Map();const c=vm.createContext({Date,Intl,AbortController,setTimeout,clearTimeout,localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},console});
 vm.runInContext("function norm(v){return String(v??'').trim().toLowerCase().replace(/ё/g,'е')} const state={headers:[],config:{sheetUrl:'https://docs.google.com/spreadsheets/d/fixture/edit'}};const weightState={columnIndex:-1};",c);
-for(const file of ['date-utils.js','calculations.js','sheets.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+for(const file of ['date-utils.js','calculations.js','sheets.js'])vm.runInContext(fs.readFileSync('public/js/'+file,'utf8'),c);
 const run=code=>vm.runInContext(code,c);
 const config={nameCol:0,statusCol:1,grindCol:2,columnHeaders:['ФИО','Статус','Помол']};c.config=config;
 assert.equal(run("calcMain([{headers:['ФИО','Статус','Помол'],rows:[['Иванов','Собран','нет'],['иванов','Собран','false'],['Иванов','Собран','0']]}],config)[0].score"),3);
@@ -27,7 +27,7 @@ class Validate(HTMLParser):
   if tag not in ['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']:self.stack.append((tag,attrs.get('id')))
  def handle_endtag(self,tag):
   assert self.stack and self.stack[-1][0]==tag,('Invalid closing tag',tag,self.stack[-3:]);self.stack.pop()
-v=Validate();v.feed(Path('index.html').read_text());assert not v.stack
+v=Validate();v.feed(Path('public/index.html').read_text());assert not v.stack
 assert v.ids['configInfo']=='settingsView'
 assert v.ids['saveBtn'] is None
 `]);

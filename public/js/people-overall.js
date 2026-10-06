@@ -17,6 +17,7 @@
   const isValidName = name => { const normalized = text(name).toLowerCase(); return normalized && normalized !== '-' && normalized !== '—' && normalized !== 'нет данных' && !normalized.includes('фио сборщика'); };
 
   function collect(periodKey) {
+    if(state.dashboard?.summary?.[periodKey])return state.dashboard.summary[periodKey];
     const period = periods[periodKey], people = new Map();
     const add = (name, points = 0) => {
       name = text(name); if (!isValidName(name)) return;

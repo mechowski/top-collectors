@@ -561,11 +561,11 @@ async function loadWholesaleData() {
   for (const type of activePeriodTypes()) {
     const period = wholesalePeriod(type);
     wholesale[type] = {
-      data: (()=>{const data=withShiftMetrics(calcQuantity(rows,period.start,period.end),shiftDatesByPerson(rows.filter(row=>row.date>=period.start&&row.date<=period.end)),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
+      data: (()=>{const data=withShiftMetrics(calcQuantity(rows,period.start,period.end),shiftDatesByPerson(rows.filter(row=>row.date>=period.start&&row.date<=period.end).map(row=>({name:row.name,date:waybillShiftDate(row.date)}))),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
       loaded: rows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
     fbs[type] = {
-      data: (()=>{const data=withShiftMetrics(calcQuantity(fbsRows,period.start,period.end),shiftDatesByPerson(fbsRows.filter(row=>row.date>=period.start&&row.date<=period.end)),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
+      data: (()=>{const data=withShiftMetrics(calcQuantity(fbsRows,period.start,period.end),shiftDatesByPerson(fbsRows.filter(row=>row.date>=period.start&&row.date<=period.end).map(row=>({name:row.name,date:waybillShiftDate(row.date)}))),'qty');return type==='month'?monthlyRanking(data,'qty'):data;})(),
       loaded: fbsRows.some(row=>row.date>=period.start&&row.date<=period.end)
     };
   }

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-const presentation=vm.createContext({Intl,URL,URLSearchParams});vm.runInContext(fs.readFileSync('drips-stock-core.js','utf8'),presentation);const core=presentation.DripsStock;
+const presentation=vm.createContext({Intl,URL,URLSearchParams});vm.runInContext(fs.readFileSync('public/js/drips-stock-core.js','utf8'),presentation);const core=presentation.DripsStock;
 const rows=[{row:2,type:'Кофе',name:'Дрип 10',workshopStock:'1 200',workshopDate:'02.10.2026',workshopAddress:'Цех',remoteAddress:'Секрет'}, {row:3,type:'Чай',name:'Дрип 2',workshopStock:'25',workshopDate:'30.09.2026',workshopAddress:'Склад'}, {row:4,type:'Кофе',name:'Ёлка',workshopStock:'',workshopDate:''}];
 const ids=list=>Array.from(list,r=>r.row);
 assert.deepEqual(ids(core.select(rows,{sort:'name'})),[3,2,4]);

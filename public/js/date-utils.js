@@ -44,6 +44,15 @@ function nextWorkday(date) {
   return result;
 }
 
+// A waybill dated on the next workday belongs to the preceding work shift.
+function waybillShiftDate(date) {
+  const result = new Date(date);
+  do {
+    result.setDate(result.getDate() - 1);
+  } while (!isWorkday(result));
+  return result;
+}
+
 function firstWorkdayOfMonth(year, month) {
   const date = new Date(year, month, 1);
   while (!isWorkday(date)) date.setDate(date.getDate() + 1);

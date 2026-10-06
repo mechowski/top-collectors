@@ -1,0 +1,9 @@
+.git
+.env
+node_modules
+dist
+backups
+*.test.cjs
+
+tests
+docs
