@@ -103,7 +103,7 @@ function list_(role,data) {
     var row={row:i+1,version:version_(data.raw[i],data.formulas[i]),locked:[]};
     fields.forEach(function(field){var column=data.schema.columns[field.key],raw=data.raw[i][column];
       // Quantities are numeric independent of spreadsheet display formatting.
-      row[field.key]=field.kind==='number'&&typeof raw==='number'?raw:data.display[i][column];
+      row[field.key]=field.kind==='number'&&typeof raw==='number'?raw:field.kind==='date'&&raw instanceof Date?Utilities.formatDate(raw,data.sheet.getParent().getSpreadsheetTimeZone(),'dd.MM.yyyy'):data.display[i][column];
       if(data.formulas[i][column])row.locked.push(field.key);
     });rows.push(row);
   }
