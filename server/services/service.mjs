@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {calculate,requestSelection} from './engine.mjs';
-export const revision=settings=>createHash('sha256').update(JSON.stringify(settings)).digest('hex');
+const CALCULATION_VERSION = 'work-shift-dates-v2';
+export const revision=settings=>createHash('sha256').update(CALCULATION_VERSION).update(JSON.stringify(settings)).digest('hex');
 export class DashboardService {
  constructor(db,readSettings,reader){this.db=db;this.readSettings=readSettings;this.reader=reader;this.pending=new Map();this.running=false;this.lastStatus={};}
  async initialize(){await this.db.query(`CREATE TABLE IF NOT EXISTS calculation_versions(version text PRIMARY KEY,settings jsonb NOT NULL,created_at timestamptz DEFAULT now());CREATE TABLE IF NOT EXISTS daily_totals(source text NOT NULL,version text NOT NULL,section text NOT NULL,day text NOT NULL,data jsonb NOT NULL,updated_at timestamptz DEFAULT now(),PRIMARY KEY(source,version,section,day));CREATE TABLE IF NOT EXISTS period_results(key text PRIMARY KEY,version text NOT NULL,result jsonb NOT NULL,updated_at timestamptz DEFAULT now());CREATE TABLE IF NOT EXISTS sync_log(id bigserial PRIMARY KEY,started_at timestamptz DEFAULT now(),selection jsonb NOT NULL,errors jsonb NOT NULL);CREATE INDEX IF NOT EXISTS sync_log_started ON sync_log(started_at);`);}
