@@ -1,6 +1,6 @@
 # Запуск Смены: Mac и домашний ПК
 
-Два отдельных сценария ручного запуска. Проект находится в ветке `feature/local-server`; Docker Desktop, файл `.env` и база уже настроены. Первичная настройка и восстановление: [LOCAL-SERVER.md](LOCAL-SERVER.md).
+Два отдельных сценария ручного запуска. Проект находится в ветке `main`; Docker Desktop, файл `.env` и база уже настроены. Первичная настройка и восстановление: [LOCAL-SERVER.md](LOCAL-SERVER.md).
 
 ## 1. Локальный запуск на Mac
 
@@ -89,7 +89,7 @@ finally {
 
 ```bash
 node server/backup.mjs backup
-git switch feature/local-server
+git switch main
 git pull --ff-only
 docker compose up -d --build
 ```
