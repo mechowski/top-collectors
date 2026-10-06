@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body>
+<script>
+(() => {
+  const origin=<?!= originJson ?>,nonce=<?!= nonceJson ?>;
+  window.addEventListener('message',event=>{
+    const data=event.data;
+    if(event.source!==window.top||event.origin!==origin||!data||data.channel!=='drips-stock'||data.nonce!==nonce||typeof data.id!=='string')return;
+    const reply=result=>window.top.postMessage({channel:'drips-stock',nonce,id:data.id,result},origin);
+    google.script.run.withSuccessHandler(reply).withFailureHandler(()=>reply({ok:false,error:'Ошибка приложения склада. Проверьте журнал Apps Script.'})).dripsRequest({action:data.action,token:data.token,role:data.role,password:data.password,row:data.row,version:data.version,patch:data.patch});
+  });
+  window.top.postMessage({channel:'drips-stock',nonce,ready:true},origin);
+})();
+</script>
+</body></html>

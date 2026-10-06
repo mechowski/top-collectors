@@ -3,12 +3,14 @@
   const categoryNames = {summary:'Общий рейтинг',main:'Сборка ИМ',wholesale:'Сборка опта',fbs:'Сборка ФБС'};
   const $id = id => document.getElementById(id);
   function setRoute() {
-    const route = location.hash === '#home' ? 'home' : 'collectors';
+    const route = location.hash === '#home' ? 'home' : location.hash === '#drips' ? 'drips' : 'collectors';
     $id('homeView').hidden = route !== 'home';
     $id('collectorsView').hidden = route !== 'collectors';
-    $id('breadcrumbCurrent').textContent = route === 'home' ? 'Обзор портала' : 'Топ сборщиков';
+    $id('dripsView').hidden = route !== 'drips';
+    if (route === 'drips') document.dispatchEvent(new Event('drips-opened'));
+    $id('breadcrumbCurrent').textContent = route === 'home' ? 'Обзор портала' : route === 'drips' ? 'Дрипы сток' : 'Топ сборщиков';
     document.querySelectorAll('[data-route]').forEach(el => {el.classList.toggle('active',el.dataset.route===route);if(el.dataset.route===route)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    document.title = route==='home' ? 'Смена — рабочий портал' : 'Топ сборщиков · Смена';
+    document.title = route==='home' ? 'Смена — рабочий портал' : route==='drips' ? 'Дрипы сток · Смена' : 'Топ сборщиков · Смена';
   }
   function setPeriod(period) {
     if (!Object.hasOwn(periodNames,period)) throw new Error('Неизвестный период');
