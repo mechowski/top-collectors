@@ -7,7 +7,7 @@ const state={busy:false,dashboard,loadedPeriod:'all',lastError:'',lastLoadedAt:D
 const document={body:{dataset:{period:'month',category:'main'},append(){}},getElementById:id=>elements[id],createElement:element,addEventListener(type,fn){events.set(type,fn)}};
 const ctx=vm.createContext({state,document,window:{},console,TextEncoder,Blob,URL:{createObjectURL(blob){blobs.push(blob);return 'blob:report'},revokeObjectURL(){}},setTimeout:fn=>fn(),activePeriodType:()=>document.body.dataset.period,isPeriodLoaded:type=>type==='month',selectedRange:()=>({start:new Date(2026,9,1),end:new Date(2026,9,31)}),wholesalePeriod:()=>({start:new Date(2026,9,1),end:new Date(2026,9,31)}),sheetName:date=>date.toISOString().slice(0,10),norm:s=>String(s).trim().toLowerCase(),periods:{month:{}},wholesalePeriods:{month:{}},fbsPeriods:{month:{}}});
 vm.runInContext(fs.readFileSync('public/js/calculations.js','utf8'),ctx);vm.runInContext(fs.readFileSync('public/js/sheets.js','utf8'),ctx);
-ctx.mainPeriodDates=()=>[new Date(2026,9,1)];ctx.wholesaleSheetNames=()=>[];ctx.fetchCsv=async()=> 'ФИО Сборщика,Статус,Код\nАнна,Собран,ORDER-1\nАнна,Собран,ORDER-1\nБорис,Собран,ORDER-2';
+ctx.mainPeriodDates=()=>[new Date(2026,9,1)];ctx.wholesaleSheetNames=()=>[];ctx.fetchCsv=async()=> 'ФИО Сборщика,Статус,Код\nАнна,Собран,ORDER-1\nАнна,Собран,ORDER-1\nАнна,Собран,\nБорис,Собран,ORDER-2';
 vm.runInContext(fs.readFileSync('public/js/export.js','utf8'),ctx);
 (async()=>{
  assert.equal(elements.downloadStats.disabled,false);await elements.downloadStats.onclick();assert.equal(blobs.length,1);assert.equal(downloads.length,1);

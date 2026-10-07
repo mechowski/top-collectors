@@ -37,6 +37,7 @@ function reportOrderColumn(headers) {
   const exact=headers.map(headerKey).map((key,index)=>key==='код'?index:-1).filter(index=>index>=0);
   const aliases=headers.map(headerKey).map((key,index)=>/^(номер заказа|№ заказа|заказ|номер|id заказа|order id)$/.test(key)?index:-1).filter(index=>index>=0);
   const matches=exact.length?exact:aliases;
+  if(!matches.length)return -1;
   if(matches.length!==1)throw Error('Не найден однозначный столбец ID заказа («Код» / «Номер заказа»).');
   return matches[0];
 }
@@ -56,10 +57,11 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
       });
       if(!assembled.length)continue;
       const code=reportOrderColumn(headers);
+      if(code<0)continue;
       for(const row of assembled){
         const employee=displayName(row[name]);
         const id=String(row[code]??'').trim();
-        if(!id){warn(['main'],`ИМ: ${sheet.date}, ${employee} — собранная строка без ID заказа.`);continue;}
+        if(!id)continue;
         add('main',employee,id);
       }
     }catch(error){warn(['main'],`ИМ: ${sheet.date} — ${error.message}`);}
