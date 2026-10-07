@@ -104,8 +104,11 @@ function updateWholesaleProgress(parts,target){
       for(let i=0;i<part.sheet.rows.length;i++){
         const row=part.sheet.rows[i],marker=parseDateMarker(row[columns.nameIndex])||(parseQty(row[columns.qtyIndex])<=0?row.map(parseDateMarker).find(Boolean):null);
         if(marker){date=marker;continue;}if(!date||sheetName(date)!==sheetName(target))continue;
-        const name=displayName(row[columns.nameIndex]);if(!name||isGarbageCollectorName(name)||name==='—'||parseQty(row[columns.qtyIndex])<=0||isFbsType(row[columns.typeIndex]))continue;
+        if(isFbsType(row[columns.typeIndex]))continue;
         const id=code>=0?String(row[code]??'').trim():'';
+        if(id&&carrierHeader(id)===carrierHeader(headers[code]))continue;
+        // An unassigned order still belongs to today's shipment. Empty rows do not.
+        if(!id&&parseQty(row[columns.qtyIndex])<=0)continue;
         progress.push({date:new Date(date),key:id||'row:'+i,assembled:carrierHeader(row[si])==='собран'});
       }
       parsed.push({name:part.name,progress});

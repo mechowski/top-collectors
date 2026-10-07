@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {context} from '../../server/services/engine.mjs';
 import {calculate,requestSelection,workbook,summary} from '../../server/services/engine.mjs';
 const config={sheetUrl:'im',wholesaleSheetUrl:'way',nameCol:'0',statusCol:'1',grindCol:'2',wholesaleNameCol:'0',wholesaleQtyCol:'1',fbsTypeCol:3};
 const settings={config,weights:{multipliers:{кофе:2},columnIndex:3,columnHeader:'Раздел'}};
@@ -11,4 +13,9 @@ result.updatedAt=Date.now();const bytes=workbook(result,selection,'all','summary
 assert.throws(()=>requestSelection({live:false,anchor:'31.02.2026'}));
 const month=await calculate(settings,requestSelection({live:false,anchor:'15.09.2026',type:'month'}),async(url,name)=>{if(url==='im'){if(name!=='01.09.2026'&&name!=='02.09.2026')throw Object.assign(Error('missing'),{status:404});return {body:name==='01.09.2026'?main:'ФИО Сборщика,Статус,Помол,Раздел\nАнна,Собран,,Кофе'};}return {body:'ФИО,Кол-во шт в заказе,Статус,Тип\n01.10.2026,,,\nАнна,7,Собран,Опт'};});assert.equal(month.dashboard.wholesale.month.data[0].qty,7);assert.equal(month.dashboard.main.month.data.find(x=>x.name==='Анна').shifts,2);assert.equal(month.dashboard.main.month.data.find(x=>x.name==='Анна').average,1);
 const ranked=summary({main:{month:{data:[{name:'А',score:100,shiftDates:['1','2']},{name:'Б',score:120,shiftDates:['1','2','3','4']}]}},wholesale:{},fbs:{}},'month');assert.equal(ranked[0].name,'А');
+const progressTarget=vm.runInContext('sheetName(nextWorkday(moscowDate()))',context(settings,selection));
+const withUnassigned=await calculate(settings,selection,async(url)=>({body:url==='im'?main:`ФИО,Кол-во шт в заказе,Статус,Тип,Код\n${progressTarget},,,,\nАнна,10,Собран,Опт,P1\nБорис,10,Ждем,Опт,P2\n,10,,Опт,P3\n,0,,Опт,P4\n,10,Собран,ЯНДЕКС ФБС,PF\n,,,,`}));
+assert.equal(withUnassigned.wholesaleProgress.stats.total,4);assert.equal(withUnassigned.wholesaleProgress.stats.assembled,1);assert.equal(withUnassigned.wholesaleProgress.stats.percent,25);
+const assignedOnly=await calculate(settings,selection,async(url)=>({body:url==='im'?main:`ФИО,Кол-во шт в заказе,Статус,Тип,Код\n${progressTarget},,,,\nАнна,10,Собран,Опт,P1\nБорис,10,Ждем,Опт,P2`}));
+assert.deepEqual(withUnassigned.dashboard,assignedOnly.dashboard,'shipment counts must not change employee points or ranking');assert.deepEqual(withUnassigned.reportOrders,assignedOnly.reportOrders,'shipment counts must not change exported order counts');
 console.log('PASS: server parity, strict FBS, weighted grind, shifts union, monthly boundary, XLSX and invalid dates');

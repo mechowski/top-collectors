@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {calculate,requestSelection,REPORT_ORDERS_VERSION} from './engine.mjs';
-const CALCULATION_VERSION = 'work-shift-dates-v2';
+const CALCULATION_VERSION = 'work-shift-dates-v3-wholesale-progress';
 export const revision=settings=>createHash('sha256').update(CALCULATION_VERSION).update(JSON.stringify(settings)).digest('hex');
 export class DashboardService {
  constructor(db,readSettings,reader){this.db=db;this.readSettings=readSettings;this.reader=reader;this.pending=new Map();this.running=false;this.lastStatus={};}

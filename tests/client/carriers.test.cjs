@@ -14,4 +14,21 @@ assert.equal(run("carrierToday(new Date('2026-09-30T21:00:00Z'))"),'01.10.2026')
 assert.equal(run("carrierCountdown(CARRIERS[0],new Date('2026-09-30T12:59:00Z')).text"),'До контрольного времени 00:01:00');
 assert.equal(run("carrierCountdown(CARRIERS[0],new Date('2026-09-30T13:00:00Z')).late"),true);
 assert.equal(run("carrierCountdown(CARRIERS[1],new Date('2026-09-30T14:00:00Z')).text"),'До контрольного времени 01:00:00');
-console.log('PASS: unique orders, partial assembly, carrier filtering, starred headers, empty/missing columns, Moscow day rollover and deadline boundaries.');
+ctx.norm=value=>String(value??'').trim().toLowerCase().replace(/ё/g,'е');
+vm.runInContext(fs.readFileSync('public/js/date-utils.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('public/js/calculations.js','utf8'),ctx);
+ctx.resolveWholesaleColumns=()=>({nameIndex:0,qtyIndex:1,typeIndex:3});
+const app=fs.readFileSync('public/js/app.js','utf8');vm.runInContext(app.slice(app.indexOf('function mergeWaybillRows('),app.indexOf("\n$('adminOpen').onclick")),ctx);
+const carrierCode=fs.readFileSync('public/js/carriers.js','utf8');vm.runInContext(carrierCode.slice(carrierCode.indexOf('function updateWholesaleProgress(')),ctx);
+run(`var target=new Date(2026,9,8),shipment={name:'Путевой лист Октябрь',sheet:{headers:['ФИО','Кол-во шт в заказе','Статус','Тип','Код'],rows:[
+ ['08.10.2026','','','',''],['Иван',10,'Собран','Опт','1'],['Анна',10,'Ждем','Опт','2'],['',10,'','Опт','3'],['Борис',10,'','Опт','4'],['','','','','']
+]}};updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),4);assert.equal(run('wholesaleProgressState.stats.assembled'),1);assert.equal(run('wholesaleProgressState.stats.percent'),25);
+run(`shipment.sheet.rows[3][0]='-';shipment.sheet.rows.push(shipment.sheet.headers);updateWholesaleProgress([shipment],target);`);assert.equal(run('wholesaleProgressState.stats.total'),4,'unassigned placeholders count; repeated headers do not');
+run(`shipment.sheet.rows.push(['',0,'','Опт','5'],['',5,'','Опт',''],['',5,'Собран','Опт',''],['',10,'Собран','ОЗОН ФБС','F1'],['',10,'Собран','ВБ ФБС','F2'],['',10,'Собран','ЯНДЕКС ФБС','F3'],['Иван',10,'','Опт','1'],['09.10.2026','','','',''],['',10,'Собран','Опт','tomorrow']);updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),7);assert.equal(run('wholesaleProgressState.stats.assembled'),1,'duplicate ID is not ready when one row still has an empty status');assert.equal(run('wholesaleProgressState.stats.percent'),14);
+run(`var overlap={name:'Путевой лист Сентябрь',sheet:{headers:shipment.sheet.headers,rows:[['08.10.2026','','','',''],['',10,'Собран','Опт','extra']]}};updateWholesaleProgress([overlap,shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),7,'the physical month owns duplicated dates');
+run(`shipment.sheet.headers=['ФИО','Кол-во шт в заказе','Статус','Тип'];shipment.sheet.rows=[['08.10.2026','','',''],['',5,'','Опт'],['',5,'Собран','Опт'],['','','','']];updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),2);assert.equal(run('wholesaleProgressState.stats.assembled'),1);
+console.log('PASS: carriers and wholesale progress, unassigned orders, empty statuses, empty rows, optional IDs, duplicate partial assembly, FBS exclusion, date and month ownership.');
