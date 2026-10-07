@@ -12,6 +12,7 @@ const [a,b]=await Promise.all([svc.get(input),svc.get(input)]);assert.equal(a.et
 await svc.get(input);assert.equal(calls,firstCalls,'archive must not read source twice');
 assert.equal((await db.query('SELECT * FROM daily_totals')).rows[0].data[0].score,1);
 settings={...settings,weights:{...settings.weights,multipliers:{кофе:3}}};const weighted=await svc.get(input);assert.equal(weighted.dashboard.main.today.data[0].score,3);assert.notEqual(weighted.version,a.version);assert.equal((await db.query('SELECT * FROM calculation_versions')).rows.length,2);
+const beforeUpgrade=calls;await db.query("UPDATE period_results SET result=result-'reportOrders'");const upgraded=await svc.get(input);assert(calls>beforeUpgrade);assert.equal(upgraded.reportOrders.version,1);assert.deepEqual(upgraded.dashboard,weighted.dashboard);
 broken=true;const failed=await svc.get(input,true);assert.equal(failed.stale,true);assert.equal(failed.dashboard.main.today.data[0].score,3);assert(failed.errors.length);assert.equal((await db.query('SELECT * FROM period_results')).rows.length,2);
 const newSvc=new DashboardService(db,async()=>settings,reader);const restored=await newSvc.get(input);assert.equal(restored.dashboard.main.today.data[0].score,3,'restart must preserve archive');
 assert((await db.query('SELECT * FROM sync_log')).rows.length>=3);

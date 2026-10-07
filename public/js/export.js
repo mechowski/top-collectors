@@ -16,7 +16,7 @@ function xlsxWorkbook(sheets) {
       const cell=`<c r="${col(c)}${r+1}" s="${style}"`;
       return numeric?`${cell}>${formula?`<f>${xml(v.formula)}</f>`:''}<v>${formula?v.value:v}</v></c>`:`${cell} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
     }).join('')}</row>`).join('');
-    add(`xl/worksheets/sheet${i+1}.xml`,`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${end}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="36" customWidth="1"/><col min="3" max="${s.rows[4].length}" width="22" customWidth="1"/></cols><sheetData>${data}</sheetData><autoFilter ref="A5:${last}${end}"/><mergeCells count="4"><mergeCell ref="A1:${last}1"/><mergeCell ref="B2:${last}2"/><mergeCell ref="B3:${last}3"/><mergeCell ref="A4:${last}4"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`);
+    add(`xl/worksheets/sheet${i+1}.xml`,`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${end}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="36" customWidth="1"/><col min="3" max="${s.rows[4].length}" width="22" customWidth="1"/></cols><sheetData>${data}</sheetData><autoFilter ref="A5:${last}${s.dataEndRow??end}"/><mergeCells count="4"><mergeCell ref="A1:${last}1"/><mergeCell ref="B2:${last}2"/><mergeCell ref="B3:${last}3"/><mergeCell ref="A4:${last}4"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`);
   });
   const crcTable=xlsxWorkbook.crcTable||(xlsxWorkbook.crcTable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0;}));
   const crc=data=>{let c=0xffffffff;for(const b of data)c=(c>>>8)^crcTable[(c^b)&255];return(c^0xffffffff)>>>0;};
@@ -28,6 +28,110 @@ function xlsxWorkbook(sheets) {
   const end=header(22);end.v.setUint32(0,0x06054b50,true);end.v.setUint16(8,files.length,true);end.v.setUint16(10,files.length,true);end.v.setUint32(12,centralSize,true);end.v.setUint32(16,offset,true);
   const all=[...chunks,...central,end.bytes],out=new Uint8Array(offset+centralSize+22);let pos=0;for(const b of all){out.set(b,pos);pos+=b.length;}return out;
 }
+// Export-only order statistics. Score and dashboard calculations are untouched.
+function reportOrderRanges(type) {
+  const main=mainPeriodDates(type).map(sheetName),waybill=wholesalePeriod(type);
+  return {main,waybill:{start:sheetName(waybill.start),end:sheetName(waybill.end)}};
+}
+function reportOrderColumn(headers) {
+  const exact=headers.map(headerKey).map((key,index)=>key==='код'?index:-1).filter(index=>index>=0);
+  const aliases=headers.map(headerKey).map((key,index)=>/^(номер заказа|№ заказа|заказ|номер|id заказа|order id)$/.test(key)?index:-1).filter(index=>index>=0);
+  const matches=exact.length?exact:aliases;
+  if(matches.length!==1)throw Error('Не найден однозначный столбец ID заказа («Код» / «Номер заказа»).');
+  return matches[0];
+}
+function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=[]) {
+  const sections=Object.fromEntries(['main','wholesale','fbs'].map(key=>[key,{people:new Map(),ids:new Set(),warnings:[]}]));
+  const warn=(keys,message)=>keys.forEach(key=>sections[key].warnings.push(message));
+  const add=(key,name,id)=>{const section=sections[key],person=personKey(name);if(!section.people.has(person))section.people.set(person,new Set());section.people.get(person).add(id);section.ids.add(id);};
+  for(const sheet of mainSheets){
+    if(!ranges.main.includes(sheet.date)||!sheet.rows.length)continue;
+    try{
+      const headers=sheet.headers,reference=config.columnHeaders||[];
+      const name=mappedColumn(headers,config.nameCol,reference,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);
+      const status=mappedColumn(headers,config.statusCol,reference,[/^статус$/]),code=reportOrderColumn(headers);
+      for(const row of sheet.rows){
+        const employee=displayName(row[name]);
+        if(!employee||isGarbageCollectorName(employee)||employee==='—'||norm(employee)==='фио'||norm(row[status])!=='собран')continue;
+        const id=String(row[code]??'').trim();
+        if(!id){warn(['main'],'ИМ: есть собранные строки без ID заказа.');continue;}
+        add('main',employee,id);
+      }
+    }catch(error){warn(['main'],`ИМ: ${sheet.date} — ${error.message}`);}
+  }
+  const dateValue=value=>{const [d,m,y]=value.split('.').map(Number);return new Date(y,m-1,d).getTime();};
+  const start=dateValue(ranges.waybill.start),end=dateValue(ranges.waybill.end),parts=[];
+  for(const {name:sheetNameValue,sheet} of waybillParts){
+    if(!sheet.rows.length)continue;
+    try{
+      const headers=sheet.headers,reference=config.wholesaleColumnHeaders||[];
+      const name=mappedColumn(headers,config.wholesaleNameCol,reference,[/^фио$/,/фио/]);
+      const quantity=mappedColumn(headers,config.wholesaleQtyCol,reference,[/кол-?во.*шт/,/количество.*шт/]);
+      const type=mappedColumn(headers,config.fbsTypeCol,reference,[/^тип/,/тип.*сбор/]);
+      const status=mappedColumn(headers,'',[],[/^статус$/]),code=reportOrderColumn(headers);
+      const records=[];let date=null;
+      for(const row of sheet.rows){
+        const marker=parseDateMarker(row[name])||(parseQty(row[quantity])<=0?row.map(parseDateMarker).find(Boolean):null);
+        if(marker){date=marker;continue;}
+        if(!date||date.getTime()<start||date.getTime()>end)continue;
+        const employee=displayName(row[name]);
+        if(!employee||isGarbageCollectorName(employee)||employee==='—'||norm(employee)==='фио'||parseQty(row[quantity])<=0)continue;
+        records.push({date:new Date(date),employee,id:String(row[code]??'').trim(),assembled:norm(row[status])==='собран',section:isFbsType(row[type])?'fbs':'wholesale'});
+      }
+      parts.push({name:sheetNameValue,orders:records});
+    }catch(error){warn(['wholesale','fbs'],`${sheetNameValue}: ${error.message}`);}
+  }
+  // Use the same boundary-month ownership as the existing waybill calculations.
+  for(const row of parts.length?mergeWaybillRows(parts,'orders'):[]){
+    if(!row.assembled)continue;
+    if(!row.id){warn([row.section],'Путевой лист: есть собранные строки без ID заказа.');continue;}
+    add(row.section,row.employee,row.id);
+  }
+  readWarnings.forEach(warning=>warn(warning.sections,warning.message));
+  const allPeople=new Map(),allIds=new Set();
+  for(const section of Object.values(sections)){
+    for(const id of section.ids)allIds.add(id);
+    for(const [person,ids] of section.people){if(!allPeople.has(person))allPeople.set(person,new Set());for(const id of ids)allPeople.get(person).add(id);}
+  }
+  const serialize=section=>({people:Object.fromEntries([...section.people].map(([person,ids])=>[person,ids.size])),total:section.ids.size,warnings:[...new Set(section.warnings)]});
+  return {...Object.fromEntries(Object.entries(sections).map(([key,value])=>[key,serialize(value)])),summary:serialize({people:allPeople,ids:allIds,warnings:Object.values(sections).flatMap(section=>section.warnings)})};
+}
+function appendReportOrders(sheets,report) {
+  const names={'Общий рейтинг':'summary','ИМ':'main','Опт':'wholesale','ФБС':'fbs'};
+  for(const sheet of sheets){
+    const stats=report?.[names[sheet.name]],known=stats&&!stats.warnings.length;
+    const column=sheet.rows[4].length;sheet.rows[4].push('Собрано уникальных заказов');
+    for(const row of sheet.rows.slice(5))if(row.length>1)row[column]=known?(Object.hasOwn(stats.people,personKey(row[1]))?stats.people[personKey(row[1])]:0):'—';
+    sheet.dataEndRow=sheet.rows.length;
+    const footer=Array(column+1).fill('');footer[0]='Всего собрано уникальных заказов';footer[column]=known?stats.total:'—';sheet.rows.push(footer);
+    const warnings=stats?.warnings||['Количество уникальных заказов недоступно для этого сохранённого отчёта.'];
+    if(warnings.length)sheet.rows[3][0]+=' Уникальные заказы: '+warnings.join(' ');
+  }
+  return sheets;
+}
+async function readReportOrders(type,config,scope,category) {
+  const ranges=reportOrderRanges(type),waybillNames=wholesaleSheetNames(wholesalePeriod(type)),mainSheets=[],waybillParts=[],warnings=[];
+  const needsMain=scope==='all'||category==='summary'||category==='main';
+  const needsWaybill=scope==='all'||category==='summary'||category==='wholesale'||category==='fbs';
+  async function read(url,name,sections){
+    try{
+      const cached=sections.includes('main')?readSheetCache(url,name):readWholesaleCache(url,name);
+      if(cached?.data)return {...cached.data,allRows:[cached.data.headers,...cached.data.rows]};
+      const text=await fetchCsv(url,name);const rows=parseCsv(text);return {headers:rows[0]||[],rows:rows.slice(1),allRows:rows};}
+    catch(error){if(sections.includes('wholesale')||![400,404].includes(error.status))warnings.push({sections,message:`${name}: не удалось прочитать ID заказов.`});return null;}
+  }
+  const jobs=[];
+  if(needsMain&&config.sheetUrl)for(const date of ranges.main)jobs.push(async()=>{const sheet=await read(config.sheetUrl,date,['main']);if(sheet)mainSheets.push({...sheet,date});});
+  if(needsWaybill&&config.wholesaleSheetUrl)for(const name of waybillNames)jobs.push(async()=>{
+    const sheet=await read(config.wholesaleSheetUrl,name,['wholesale','fbs']);if(!sheet)return;
+    const index=sheet.allRows.findIndex(row=>row.map(headerKey).some(h=>/фио/.test(h))&&row.map(headerKey).some(h=>/кол-?во.*шт|количество.*шт/.test(h)));
+    if(index>=0){sheet.headers=sheet.allRows[index];sheet.rows=sheet.allRows.slice(index+1);}waybillParts.push({name,sheet});
+  });
+  let next=0;
+  await Promise.all(Array.from({length:Math.min(4,jobs.length)},async()=>{while(next<jobs.length)await jobs[next++]();}));
+  return collectReportOrders(config,ranges,mainSheets,waybillParts,warnings);
+}
+
 function exportWarnings(category,type) {
   const warnings=[];
   if(state.lastError)warnings.push('Неполные или устаревшие данные: '+state.lastError);
@@ -60,6 +164,7 @@ function exportStatsSheets(scope,category,type) {
 }
 (() => {
   const button=document.getElementById('downloadStats'),scope=document.getElementById('exportScope');
+  let exporting=false;
   let notice=document.getElementById('exportNotice');
   if(!notice){notice=document.createElement('p');notice.id='exportNotice';notice.className='hint';notice.setAttribute('role','status');scope.closest('.export-controls').after(notice);}
   function availability(){
@@ -73,18 +178,23 @@ function exportStatsSheets(scope,category,type) {
   function sync(){
     const reason=availability(),categories=scope.value==='all'?['summary','main','wholesale','fbs']:[document.body.dataset.category];
     const warnings=categories.flatMap(category=>exportWarnings(category,activePeriodType()));
-    button.disabled=Boolean(reason);button.title=reason||(warnings.length?'Скачать доступные данные с предупреждениями':'Скачать Excel');
+    button.disabled=Boolean(reason)||exporting;button.title=reason||(warnings.length?'Скачать доступные данные с предупреждениями':'Скачать Excel');
     notice.hidden=!reason&&!warnings.length;notice.textContent=reason||(warnings.length?'Отчёт будет неполным. Причины указаны в файле.':'');
   }
-  button.onclick=()=>{
-    if(availability()){sync();return;}
+  button.onclick=async()=>{
+    if(exporting||availability()){sync();return;}
+    exporting=true;let failed=false;
     try{
       const type=document.body.dataset.period,category=document.body.dataset.category;
-      const sheets=exportStatsSheets(scope.value,category,type);
+      const reportScope=scope.value,config=JSON.parse(JSON.stringify(state.config));
+      const sheets=exportStatsSheets(reportScope,category,type);
+      const filename=`Статистика_${sheetName(selectedRange(type).start)}_${sheetName(selectedRange(type).end)}.xlsx`;
+      button.disabled=true;
+      appendReportOrders(sheets,await readReportOrders(type,config,reportScope,category));
       const blob=new Blob([xlsxWorkbook(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download=`Статистика_${sheetName(selectedRange(type).start)}_${sheetName(selectedRange(type).end)}.xlsx`;document.body.append(a);
+      a.href=url;a.download=filename;document.body.append(a);
       try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-    }catch(error){console.error('Выгрузка отчёта:',error);notice.hidden=false;notice.textContent='Не удалось создать Excel. Попробуйте обновить данные и повторить выгрузку.';}
+    }catch(error){failed=true;console.error('Выгрузка отчёта:',error);notice.hidden=false;notice.textContent='Не удалось создать Excel. Попробуйте обновить данные и повторить выгрузку.';}finally{exporting=false;if(failed)button.disabled=Boolean(availability());else sync();}
   };
   scope.addEventListener('change',sync);
   document.addEventListener('dashboard-updated',sync);document.addEventListener('rating-updated',sync);
