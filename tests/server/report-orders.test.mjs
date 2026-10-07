@@ -25,7 +25,9 @@ result.updatedAt=Date.now();
 const sheets=unzip(workbook(result,selection,'all'));
 const xml=sheets.get('xl/worksheets/sheet1.xml');
 assert(xml.includes('Собрано уникальных заказов'));assert(xml.includes('Всего собрано уникальных заказов'));
-assert(xml.includes('<c r="E8" s="4"><v>5</v></c>'));assert(xml.includes('autoFilter ref="A5:E7"'));
+assert(xml.includes('Собрано ИМ (уникальных заказов)'));assert(xml.includes('Собрано ОПТ (уникальных заказов)'));assert(xml.includes('Собрано ФБС (уникальных заказов)'));
+for(const [cell,value] of [['E6',2],['F6',2],['G6',1],['H6',4],['E7',2],['F7',0],['G7',0],['H7',2],['E8',3],['F8',2],['G8',1],['H8',5]])assert(xml.includes(`<c r="${cell}" s="${Number(cell.slice(1))%2===0?4:5}"><v>${value}</v></c>`),cell+' breakdown value');
+assert(xml.includes('autoFilter ref="A5:H7"'));
 assert(sheets.get('xl/worksheets/sheet2.xml').includes('<c r="F8" s="4"><v>3</v></c>'));
 const mainOnly={config:{...config,wholesaleSheetUrl:''},weights:settings.weights};
 for(const [fixture,expected] of [['Анна,Собран,,Кофе,A1',1],['Анна,Собран,,Кофе,A1\nАнна,Собран,,Кофе,A1',1],['Анна,Собран,,Кофе,A1\nАнна,Собран,,Кофе,A2',2]]){
@@ -40,4 +42,7 @@ assert(missing.reportOrders.periods.today.main.warnings.length);assert.equal(mis
 const missingXml=unzip(workbook(missing,selection,'selected','main')).get('xl/worksheets/sheet1.xml');assert(missingXml.includes('Не найден однозначный столбец ID'));assert(missingXml.includes('—'));
 const blank=await calculate(mainOnly,selection,async(_,date)=>({body:header+(date==='05.10.2026'?'Анна,Собран,,Кофе,':'')}));assert(blank.reportOrders.periods.today.main.warnings.some(text=>text.includes('без ID')));
 const month=await calculate(mainOnly,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),reader);month.updatedAt=Date.now();const monthXml=unzip(workbook(month,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),'selected','main')).get('xl/worksheets/sheet1.xml');assert(monthXml.includes('IF(F6&gt;0,C6/F6,0)'));assert(monthXml.includes('Собрано уникальных заказов'));
+const summaryMonth=unzip(workbook(month,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),'selected','summary')).get('xl/worksheets/sheet1.xml');assert(summaryMonth.includes('IF(D6&gt;0,C6/D6,0)'));assert(summaryMonth.includes('Собрано ОПТ (уникальных заказов)'));assert(summaryMonth.includes('autoFilter ref="A5:I7"'));
+const partial=structuredClone(result);partial.reportOrders.periods.today.wholesale.warnings=['Нет ID в путевом'];partial.reportOrders.periods.today.summary.warnings=['Нет ID в путевом'];
+const partialXml=unzip(workbook(partial,selection,'selected','summary')).get('xl/worksheets/sheet1.xml');assert(partialXml.includes('<c r="E6" s="4"><v>2</v></c>'));assert(partialXml.includes('<c r="F6" s="4" t="inlineStr"><is><t xml:space="preserve">—</t>'));assert(partialXml.includes('<c r="G6" s="4"><v>1</v></c>'));
 console.log('PASS: unique orders per person, repeated rows/days/sections, shared IDs global union, pending orders excluded, column remapping, unchanged scores/quantities, monthly XLSX formulas, footer/filter and missing-ID warnings without UI changes.');

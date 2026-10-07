@@ -99,13 +99,25 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
 function appendReportOrders(sheets,report) {
   const names={'Общий рейтинг':'summary','ИМ':'main','Опт':'wholesale','ФБС':'fbs'};
   for(const sheet of sheets){
-    const stats=report?.[names[sheet.name]],known=stats&&!stats.warnings.length;
-    const column=sheet.rows[4].length;sheet.rows[4].push('Собрано уникальных заказов');
-    for(const row of sheet.rows.slice(5))if(row.length>1)row[column]=known?(Object.hasOwn(stats.people,personKey(row[1]))?stats.people[personKey(row[1])]:0):'—';
+    const key=names[sheet.name];
+    const columns=key==='summary'?[
+      {key:'main',label:'Собрано ИМ (уникальных заказов)'},
+      {key:'wholesale',label:'Собрано ОПТ (уникальных заказов)'},
+      {key:'fbs',label:'Собрано ФБС (уникальных заказов)'},
+      {key:'summary',label:'Собрано уникальных заказов'}
+    ]:[{key,label:'Собрано уникальных заказов'}];
+    const firstColumn=sheet.rows[4].length,warnings=[];
+    for(const [index,column] of columns.entries()){
+      const stats=report?.[column.key],known=stats&&!stats.warnings.length;
+      sheet.rows[4].push(column.label);
+      for(const row of sheet.rows.slice(5))if(row.length>1)row[firstColumn+index]=known?(Object.hasOwn(stats.people,personKey(row[1]))?stats.people[personKey(row[1])]:0):'—';
+      column.total=known?stats.total:'—';
+      warnings.push(...(stats?.warnings||['Количество уникальных заказов недоступно для этого сохранённого отчёта.']));
+    }
     sheet.dataEndRow=sheet.rows.length;
-    const footer=Array(column+1).fill('');footer[0]='Всего собрано уникальных заказов';footer[column]=known?stats.total:'—';sheet.rows.push(footer);
-    const warnings=stats?.warnings||['Количество уникальных заказов недоступно для этого сохранённого отчёта.'];
-    if(warnings.length)sheet.rows[3][0]+=' Уникальные заказы: '+warnings.join(' ');
+    const footer=Array(sheet.rows[4].length).fill('');footer[0]='Всего собрано уникальных заказов';
+    columns.forEach((column,index)=>footer[firstColumn+index]=column.total);sheet.rows.push(footer);
+    if(warnings.length)sheet.rows[3][0]+=' Уникальные заказы: '+[...new Set(warnings)].join(' ');
   }
   return sheets;
 }
