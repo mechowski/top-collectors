@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL('../../public/js/'+name,import.meta.url),'utf8');
 const sources={dates:read('date-utils.js'),calculations:read('calculations.js'),sheets:read('sheets.js'),weights:read('weight.js').split('\nloadWeightSettings();')[0],app:read('app.js').split("$('adminOpen').onclick")[0],carriers:read('carriers.js'),xlsx:read('export.js').split('function exportWarnings')[0]};
-export const REPORT_ORDERS_VERSION=2;
+export const REPORT_ORDERS_VERSION=3;
 export function requestSelection(input={}){const live=input.live!==false&&input.live!=='false';const type=input.type||'today';if(!['today','week','month'].includes(type))throw Object.assign(Error('Неверный период'),{status:400});let anchor;if(!live){if(!/^\d{2}\.\d{2}\.\d{4}$/.test(input.anchor||''))throw Object.assign(Error('Неверная дата'),{status:400});const [d,m,y]=input.anchor.split('.').map(Number);anchor=new Date(y,m-1,d);if(y<2000||y>2100||anchor.getDate()!==d||anchor.getMonth()!==m-1)throw Object.assign(Error('Неверная дата'),{status:400});}return {live,type,anchor};}
 export function context(settings,selection={live:true,type:'today'},reader){const elements=new Map();const document={body:{dataset:{period:selection.type}},getElementById(id){if(id==='weightModal')return null;if(!elements.has(id))elements.set(id,{value:'',classList:{contains:()=>false}});return elements.get(id);},addEventListener(){}};
  const ctx=vm.createContext({document,Intl,Date,Map,Set,TextEncoder,Uint8Array,Uint32Array,DataView,localStorage:{getItem:()=>null,setItem(){},removeItem(){}},fetchCsv:reader});

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {DashboardService} from '../../server/services/service.mjs';
+import {REPORT_ORDERS_VERSION} from '../../server/services/engine.mjs';
 const pg=new PGlite();
 const db={async query(sql,args){return !args&&sql.split(';').filter(s=>s.trim()).length>1?(await pg.exec(sql)).at(-1):pg.query(sql,args);},async connect(){return {...this,release(){}};}};
 let settings={config:{sheetUrl:'im',nameCol:'0',statusCol:'1',grindCol:'2'},weights:{multipliers:{кофе:1},columnIndex:3,columnHeader:'Раздел'}};
@@ -12,7 +13,7 @@ const [a,b]=await Promise.all([svc.get(input),svc.get(input)]);assert.equal(a.et
 await svc.get(input);assert.equal(calls,firstCalls,'archive must not read source twice');
 assert.equal((await db.query('SELECT * FROM daily_totals')).rows[0].data[0].score,1);
 settings={...settings,weights:{...settings.weights,multipliers:{кофе:3}}};const weighted=await svc.get(input);assert.equal(weighted.dashboard.main.today.data[0].score,3);assert.notEqual(weighted.version,a.version);assert.equal((await db.query('SELECT * FROM calculation_versions')).rows.length,2);
-const beforeUpgrade=calls;await db.query("UPDATE period_results SET result=jsonb_set(result,'{reportOrders,version}','1')");const upgraded=await svc.get(input);assert(calls>beforeUpgrade);assert.equal(upgraded.reportOrders.version,2);assert.deepEqual(upgraded.dashboard,weighted.dashboard);
+const beforeUpgrade=calls;await db.query("UPDATE period_results SET result=jsonb_set(result,'{reportOrders,version}','2')");const upgraded=await svc.get(input);assert(calls>beforeUpgrade);assert.equal(upgraded.reportOrders.version,REPORT_ORDERS_VERSION);assert.deepEqual(upgraded.dashboard,weighted.dashboard);
 broken=true;const failed=await svc.get(input,true);assert.equal(failed.stale,true);assert.equal(failed.dashboard.main.today.data[0].score,3);assert(failed.errors.length);assert.equal((await db.query('SELECT * FROM period_results')).rows.length,2);
 const newSvc=new DashboardService(db,async()=>settings,reader);const restored=await newSvc.get(input);assert.equal(restored.dashboard.main.today.data[0].score,3,'restart must preserve archive');
 assert((await db.query('SELECT * FROM sync_log')).rows.length>=3);

@@ -45,16 +45,21 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
   const warn=(keys,message)=>keys.forEach(key=>sections[key]?.warnings.push(message));
   const add=(key,name,id)=>{const section=sections[key],person=personKey(name);if(!section.people.has(person))section.people.set(person,new Set());section.people.get(person).add(id);section.ids.add(id);};
   for(const sheet of mainSheets){
-    if(!ranges.main.includes(sheet.date)||!sheet.rows.length)continue;
+    if(!ranges.main.includes(sheet.date)||!sheet.rows.some(row=>row.some(cell=>String(cell??'').trim())))continue;
     try{
       const headers=sheet.headers,reference=config.columnHeaders||[];
       const name=mappedColumn(headers,config.nameCol,reference,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);
-      const status=mappedColumn(headers,config.statusCol,reference,[/^статус$/]),code=reportOrderColumn(headers);
-      for(const row of sheet.rows){
+      const status=mappedColumn(headers,config.statusCol,reference,[/^статус$/]);
+      const assembled=sheet.rows.filter(row=>{
         const employee=displayName(row[name]);
-        if(!employee||isGarbageCollectorName(employee)||employee==='—'||norm(employee)==='фио'||norm(row[status])!=='собран')continue;
+        return employee&&!isGarbageCollectorName(employee)&&employee!=='—'&&norm(employee)!=='фио'&&norm(row[status])==='собран';
+      });
+      if(!assembled.length)continue;
+      const code=reportOrderColumn(headers);
+      for(const row of assembled){
+        const employee=displayName(row[name]);
         const id=String(row[code]??'').trim();
-        if(!id){warn(['main'],'ИМ: есть собранные строки без ID заказа.');continue;}
+        if(!id){warn(['main'],`ИМ: ${sheet.date}, ${employee} — собранная строка без ID заказа.`);continue;}
         add('main',employee,id);
       }
     }catch(error){warn(['main'],`ИМ: ${sheet.date} — ${error.message}`);}
