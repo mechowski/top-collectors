@@ -41,8 +41,8 @@ function reportOrderColumn(headers) {
   return matches[0];
 }
 function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=[]) {
-  const sections=Object.fromEntries(['main','wholesale','fbs'].map(key=>[key,{people:new Map(),ids:new Set(),warnings:[]}]));
-  const warn=(keys,message)=>keys.forEach(key=>sections[key].warnings.push(message));
+  const sections={main:{people:new Map(),ids:new Set(),warnings:[]},wholesale:{people:new Map(),total:0,warnings:[]}};
+  const warn=(keys,message)=>keys.forEach(key=>sections[key]?.warnings.push(message));
   const add=(key,name,id)=>{const section=sections[key],person=personKey(name);if(!section.people.has(person))section.people.set(person,new Set());section.people.get(person).add(id);section.ids.add(id);};
   for(const sheet of mainSheets){
     if(!ranges.main.includes(sheet.date)||!sheet.rows.length)continue;
@@ -65,77 +65,75 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
     if(!sheet.rows.length)continue;
     try{
       const headers=sheet.headers,reference=config.wholesaleColumnHeaders||[];
-      const name=mappedColumn(headers,config.wholesaleNameCol,reference,[/^фио$/,/фио/]);
+      const name=mappedColumn(headers,config.wholesaleNameCol,reference,[/^фио$/,/фио/,/^фамилия$/,/сборщик/]);
       const quantity=mappedColumn(headers,config.wholesaleQtyCol,reference,[/кол-?во.*шт/,/количество.*шт/]);
       const type=mappedColumn(headers,config.fbsTypeCol,reference,[/^тип/,/тип.*сбор/]);
-      const status=mappedColumn(headers,'',[],[/^статус$/]),code=reportOrderColumn(headers);
+      const status=mappedColumn(headers,'',[],[/^статус$/]);
       const records=[];let date=null;
       for(const row of sheet.rows){
         const marker=parseDateMarker(row[name])||(parseQty(row[quantity])<=0?row.map(parseDateMarker).find(Boolean):null);
         if(marker){date=marker;continue;}
         if(!date||date.getTime()<start||date.getTime()>end)continue;
         const employee=displayName(row[name]);
-        if(!employee||isGarbageCollectorName(employee)||employee==='—'||norm(employee)==='фио'||parseQty(row[quantity])<=0)continue;
-        records.push({date:new Date(date),employee,id:String(row[code]??'').trim(),assembled:norm(row[status])==='собран',section:isFbsType(row[type])?'fbs':'wholesale'});
+        if(!employee||isGarbageCollectorName(employee)||employee==='—'||norm(employee)==='фио'||isFbsType(row[type]))continue;
+        records.push({date:new Date(date),employee,assembled:norm(row[status])==='собран'});
       }
       parts.push({name:sheetNameValue,orders:records});
-    }catch(error){warn(['wholesale','fbs'],`${sheetNameValue}: ${error.message}`);}
+    }catch(error){warn(['wholesale'],`${sheetNameValue}: ${error.message}`);}
   }
   // Use the same boundary-month ownership as the existing waybill calculations.
   for(const row of parts.length?mergeWaybillRows(parts,'orders'):[]){
     if(!row.assembled)continue;
-    if(!row.id){warn([row.section],'Путевой лист: есть собранные строки без ID заказа.');continue;}
-    add(row.section,row.employee,row.id);
+    const person=personKey(row.employee),section=sections.wholesale;
+    section.people.set(person,(section.people.get(person)||0)+1);section.total++;
   }
   readWarnings.forEach(warning=>warn(warning.sections,warning.message));
-  const allPeople=new Map(),allIds=new Set();
-  for(const section of Object.values(sections)){
-    for(const id of section.ids)allIds.add(id);
-    for(const [person,ids] of section.people){if(!allPeople.has(person))allPeople.set(person,new Set());for(const id of ids)allPeople.get(person).add(id);}
-  }
-  const serialize=section=>({people:Object.fromEntries([...section.people].map(([person,ids])=>[person,ids.size])),total:section.ids.size,warnings:[...new Set(section.warnings)]});
-  return {...Object.fromEntries(Object.entries(sections).map(([key,value])=>[key,serialize(value)])),summary:serialize({people:allPeople,ids:allIds,warnings:Object.values(sections).flatMap(section=>section.warnings)})};
+  const main={people:Object.fromEntries([...sections.main.people].map(([person,ids])=>[person,ids.size])),total:sections.main.ids.size,warnings:[...new Set(sections.main.warnings)]};
+  const wholesale={people:Object.fromEntries(sections.wholesale.people),total:sections.wholesale.total,warnings:[...new Set(sections.wholesale.warnings)]};
+  const people={...main.people};
+  for(const [person,count] of Object.entries(wholesale.people))people[person]=(people[person]||0)+count;
+  return {main,wholesale,summary:{people,total:main.total+wholesale.total,warnings:[...new Set([...main.warnings,...wholesale.warnings])]}};
 }
 function appendReportOrders(sheets,report) {
   const names={'Общий рейтинг':'summary','ИМ':'main','Опт':'wholesale','ФБС':'fbs'};
   for(const sheet of sheets){
     const key=names[sheet.name];
+    if(key==='fbs')continue;
     const columns=key==='summary'?[
       {key:'main',label:'Собрано ИМ (уникальных заказов)'},
-      {key:'wholesale',label:'Собрано ОПТ (уникальных заказов)'},
-      {key:'fbs',label:'Собрано ФБС (уникальных заказов)'},
-      {key:'summary',label:'Собрано уникальных заказов'}
-    ]:[{key,label:'Собрано уникальных заказов'}];
+      {key:'wholesale',label:'Собрано ОПТ (строк «Собран»)'},
+      {key:'summary',label:'Всего собрано заказов (ИМ + ОПТ)'}
+    ]:[{key,label:key==='main'?'Собрано уникальных заказов':'Собрано ОПТ (строк «Собран»)'}];
     const firstColumn=sheet.rows[4].length,warnings=[];
     for(const [index,column] of columns.entries()){
       const stats=report?.[column.key],known=stats&&!stats.warnings.length;
       sheet.rows[4].push(column.label);
       for(const row of sheet.rows.slice(5))if(row.length>1)row[firstColumn+index]=known?(Object.hasOwn(stats.people,personKey(row[1]))?stats.people[personKey(row[1])]:0):'—';
       column.total=known?stats.total:'—';
-      warnings.push(...(stats?.warnings||['Количество уникальных заказов недоступно для этого сохранённого отчёта.']));
+      warnings.push(...(stats?.warnings||['Количество собранных заказов недоступно для этого сохранённого отчёта.']));
     }
     sheet.dataEndRow=sheet.rows.length;
-    const footer=Array(sheet.rows[4].length).fill('');footer[0]='Всего собрано уникальных заказов';
+    const footer=Array(sheet.rows[4].length).fill('');footer[0]=key==='main'?'Всего собрано уникальных заказов':'Всего собрано заказов';
     columns.forEach((column,index)=>footer[firstColumn+index]=column.total);sheet.rows.push(footer);
-    if(warnings.length)sheet.rows[3][0]+=' Уникальные заказы: '+[...new Set(warnings)].join(' ');
+    if(warnings.length)sheet.rows[3][0]+=' Собранные заказы: '+[...new Set(warnings)].join(' ');
   }
   return sheets;
 }
 async function readReportOrders(type,config,scope,category) {
   const ranges=reportOrderRanges(type),waybillNames=wholesaleSheetNames(wholesalePeriod(type)),mainSheets=[],waybillParts=[],warnings=[];
   const needsMain=scope==='all'||category==='summary'||category==='main';
-  const needsWaybill=scope==='all'||category==='summary'||category==='wholesale'||category==='fbs';
+  const needsWaybill=scope==='all'||category==='summary'||category==='wholesale';
   async function read(url,name,sections){
     try{
       const cached=sections.includes('main')?readSheetCache(url,name):readWholesaleCache(url,name);
       if(cached?.data)return {...cached.data,allRows:[cached.data.headers,...cached.data.rows]};
       const text=await fetchCsv(url,name);const rows=parseCsv(text);return {headers:rows[0]||[],rows:rows.slice(1),allRows:rows};}
-    catch(error){if(sections.includes('wholesale')||![400,404].includes(error.status))warnings.push({sections,message:`${name}: не удалось прочитать ID заказов.`});return null;}
+    catch(error){if(sections.includes('wholesale')||![400,404].includes(error.status))warnings.push({sections,message:`${name}: не удалось прочитать данные заказов.`});return null;}
   }
   const jobs=[];
   if(needsMain&&config.sheetUrl)for(const date of ranges.main)jobs.push(async()=>{const sheet=await read(config.sheetUrl,date,['main']);if(sheet)mainSheets.push({...sheet,date});});
   if(needsWaybill&&config.wholesaleSheetUrl)for(const name of waybillNames)jobs.push(async()=>{
-    const sheet=await read(config.wholesaleSheetUrl,name,['wholesale','fbs']);if(!sheet)return;
+    const sheet=await read(config.wholesaleSheetUrl,name,['wholesale']);if(!sheet)return;
     const index=sheet.allRows.findIndex(row=>row.map(headerKey).some(h=>/фио/.test(h))&&row.map(headerKey).some(h=>/кол-?во.*шт|количество.*шт/.test(h)));
     if(index>=0){sheet.headers=sheet.allRows[index];sheet.rows=sheet.allRows.slice(index+1);}waybillParts.push({name,sheet});
   });

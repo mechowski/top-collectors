@@ -17,18 +17,21 @@ assert.equal(result.dashboard.main.today.data.find(row=>row.name==='Анна').s
 assert.equal(result.dashboard.wholesale.today.data.find(row=>row.name==='Анна').qty,25);
 const report=result.reportOrders.periods.today;
 assert.deepEqual(report.main,{people:{анна:2,борис:2},total:3,warnings:[]});
-assert.equal(report.wholesale.people.анна,2);assert.equal(report.fbs.people.анна,1);
-assert.equal(report.summary.people.анна,4);assert.equal(report.summary.people.борис,2);assert.equal(report.summary.total,5);
+assert.deepEqual(report.wholesale,{people:{анна:3},total:3,warnings:[]},'OPT counts each assembled row, including repeated IDs');
+assert.equal(report.fbs,undefined,'FBS has no new order statistics');
+assert.equal(report.summary.people.анна,5);assert.equal(report.summary.people.борис,2);assert.equal(report.summary.total,6);
 assert(!JSON.stringify(result.dashboard).includes('reportOrders'));
 function unzip(bytes){const buffer=Buffer.from(bytes),parts=new Map();let offset=0;while(buffer.readUInt32LE(offset)===0x04034b50){const size=buffer.readUInt32LE(offset+18),nameLength=buffer.readUInt16LE(offset+26),extra=buffer.readUInt16LE(offset+28),start=offset+30+nameLength+extra;parts.set(buffer.subarray(offset+30,offset+30+nameLength).toString(),buffer.subarray(start,start+size).toString());offset=start+size;}return parts;}
 result.updatedAt=Date.now();
 const sheets=unzip(workbook(result,selection,'all'));
 const xml=sheets.get('xl/worksheets/sheet1.xml');
-assert(xml.includes('Собрано уникальных заказов'));assert(xml.includes('Всего собрано уникальных заказов'));
-assert(xml.includes('Собрано ИМ (уникальных заказов)'));assert(xml.includes('Собрано ОПТ (уникальных заказов)'));assert(xml.includes('Собрано ФБС (уникальных заказов)'));
-for(const [cell,value] of [['E6',2],['F6',2],['G6',1],['H6',4],['E7',2],['F7',0],['G7',0],['H7',2],['E8',3],['F8',2],['G8',1],['H8',5]])assert(xml.includes(`<c r="${cell}" s="${Number(cell.slice(1))%2===0?4:5}"><v>${value}</v></c>`),cell+' breakdown value');
-assert(xml.includes('autoFilter ref="A5:H7"'));
+assert(xml.includes('Всего собрано заказов'));
+assert(xml.includes('Собрано ИМ (уникальных заказов)'));assert(xml.includes('Собрано ОПТ (строк «Собран»)'));assert(!xml.includes('Собрано ФБС'));
+for(const [cell,value] of [['E6',2],['F6',3],['G6',5],['E7',2],['F7',0],['G7',2],['E8',3],['F8',3],['G8',6]])assert(xml.includes(`<c r="${cell}" s="${Number(cell.slice(1))%2===0?4:5}"><v>${value}</v></c>`),cell+' breakdown value');
+assert(xml.includes('autoFilter ref="A5:G7"'));
 assert(sheets.get('xl/worksheets/sheet2.xml').includes('<c r="F8" s="4"><v>3</v></c>'));
+assert(sheets.get('xl/worksheets/sheet3.xml').includes('<c r="D6" s="4"><v>3</v></c>'));
+const fbsXml=sheets.get('xl/worksheets/sheet4.xml');assert(!fbsXml.includes('Всего собрано'));assert(!fbsXml.includes('уникальных'));assert(fbsXml.includes('autoFilter ref="A5:C6"'));assert.equal(result.dashboard.summary.today.find(row=>row.name==='Анна').total,37,'FBS still contributes six points');
 const mainOnly={config:{...config,wholesaleSheetUrl:''},weights:settings.weights};
 for(const [fixture,expected] of [['Анна,Собран,,Кофе,A1',1],['Анна,Собран,,Кофе,A1\nАнна,Собран,,Кофе,A1',1],['Анна,Собран,,Кофе,A1\nАнна,Собран,,Кофе,A2',2]]){
  const single=await calculate(mainOnly,selection,async(_,date)=>({body:header+(date==='05.10.2026'?fixture:'')}));assert.equal(single.reportOrders.periods.today.main.people.анна,expected);assert.equal(single.reportOrders.periods.today.summary.total,expected);
@@ -42,7 +45,20 @@ assert(missing.reportOrders.periods.today.main.warnings.length);assert.equal(mis
 const missingXml=unzip(workbook(missing,selection,'selected','main')).get('xl/worksheets/sheet1.xml');assert(missingXml.includes('Не найден однозначный столбец ID'));assert(missingXml.includes('—'));
 const blank=await calculate(mainOnly,selection,async(_,date)=>({body:header+(date==='05.10.2026'?'Анна,Собран,,Кофе,':'')}));assert(blank.reportOrders.periods.today.main.warnings.some(text=>text.includes('без ID')));
 const month=await calculate(mainOnly,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),reader);month.updatedAt=Date.now();const monthXml=unzip(workbook(month,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),'selected','main')).get('xl/worksheets/sheet1.xml');assert(monthXml.includes('IF(F6&gt;0,C6/F6,0)'));assert(monthXml.includes('Собрано уникальных заказов'));
-const summaryMonth=unzip(workbook(month,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),'selected','summary')).get('xl/worksheets/sheet1.xml');assert(summaryMonth.includes('IF(D6&gt;0,C6/D6,0)'));assert(summaryMonth.includes('Собрано ОПТ (уникальных заказов)'));assert(summaryMonth.includes('autoFilter ref="A5:I7"'));
-const partial=structuredClone(result);partial.reportOrders.periods.today.wholesale.warnings=['Нет ID в путевом'];partial.reportOrders.periods.today.summary.warnings=['Нет ID в путевом'];
-const partialXml=unzip(workbook(partial,selection,'selected','summary')).get('xl/worksheets/sheet1.xml');assert(partialXml.includes('<c r="E6" s="4"><v>2</v></c>'));assert(partialXml.includes('<c r="F6" s="4" t="inlineStr"><is><t xml:space="preserve">—</t>'));assert(partialXml.includes('<c r="G6" s="4"><v>1</v></c>'));
-console.log('PASS: unique orders per person, repeated rows/days/sections, shared IDs global union, pending orders excluded, column remapping, unchanged scores/quantities, monthly XLSX formulas, footer/filter and missing-ID warnings without UI changes.');
+const summaryMonth=unzip(workbook(month,requestSelection({live:false,anchor:'05.10.2026',type:'month'}),'selected','summary')).get('xl/worksheets/sheet1.xml');assert(summaryMonth.includes('IF(D6&gt;0,C6/D6,0)'));assert(summaryMonth.includes('Собрано ОПТ (строк «Собран»)'));assert(summaryMonth.includes('autoFilter ref="A5:H7"'));
+const partial=structuredClone(result);partial.reportOrders.periods.today.wholesale.warnings=['Нет статуса в путевом'];partial.reportOrders.periods.today.summary.warnings=['Нет статуса в путевом'];
+const partialXml=unzip(workbook(partial,selection,'selected','summary')).get('xl/worksheets/sheet1.xml');assert(partialXml.includes('<c r="E6" s="4"><v>2</v></c>'));assert(partialXml.includes('<c r="F6" s="4" t="inlineStr"><is><t xml:space="preserve">—</t>'));assert(partialXml.includes('<c r="G6" s="4" t="inlineStr"><is><t xml:space="preserve">—</t>'));
+const legacy=structuredClone(result);legacy.reportOrders.version=1;
+const legacyXml=unzip(workbook(legacy,selection,'selected','summary')).get('xl/worksheets/sheet1.xml');assert(legacyXml.includes('<c r="F6" s="4" t="inlineStr"><is><t xml:space="preserve">—</t>'));assert(legacyXml.includes('недоступно для этого сохранённого отчёта'),'old unique OPT counts must not be labelled as row counts on stale fallback');
+// A waybill needs no order ID and quantities do not determine the assembled-row count.
+const noIdWay='ФИО,Кол-во шт в заказе,Статус,Тип\n06.10.2026,,,\nАнна,10,Собран,Опт\n АННА ,0, собран ,Опт\nАнна,,Собран,Опт\nБорис,2,Собран,Опт\nБорис,3,Ждем,Опт\nАнна,100,Собран,ОЗОН ФБС\nАнна,100,Собран,ВБ ФБС\nАнна,100,Собран,ЯНДЕКС ФБС\n,9,Собран,Опт\n07.10.2026,,,\nАнна,50,Собран,Опт';
+const withoutId=await calculate(settings,selection,async(url,name)=>({body:url==='way'?noIdWay:name==='05.10.2026'?main:header}));
+assert.deepEqual(withoutId.reportOrders.periods.today.wholesale,{people:{анна:3,борис:1},total:4,warnings:[]});
+assert.equal(withoutId.reportOrders.periods.today.summary.total,7);assert.equal(withoutId.dashboard.fbs.today.data[0].qty,300);
+const noIdBaselineContext=context(settings,selection,async(url,name)=>({body:url==='way'?noIdWay:name==='05.10.2026'?main:header}));
+const noIdBaseline=JSON.parse(JSON.stringify(await vm.runInContext('(async()=>{const main=await loadMainData();const {wholesale,fbs}=await loadWholesaleData();return {main,wholesale,fbs,overall:buildOverallStats(main,wholesale,fbs)};})()',noIdBaselineContext)));
+for(const key of ['main','wholesale','fbs','overall'])assert.deepEqual(withoutId.dashboard[key],noIdBaseline[key]);
+withoutId.updatedAt=Date.now();const noIdXml=unzip(workbook(withoutId,selection,'selected','summary')).get('xl/worksheets/sheet1.xml');assert(noIdXml.includes('<c r="F8" s="4"><v>4</v></c>'));assert(!noIdXml.includes('<t xml:space="preserve">—</t>'));
+const boundary=await calculate(settings,requestSelection({live:false,anchor:'28.09.2026',type:'week'}),async(url,name)=>({body:url==='im'?header:'ФИО,Кол-во шт в заказе,Статус,Тип\n01.10.2026,,,\nАнна,5,Собран,Опт'+(name==='Путевой лист Сентябрь'?'\nАнна,5,Собран,Опт':'')}));
+assert.deepEqual(boundary.reportOrders.periods.week.wholesale,{people:{анна:1},total:1,warnings:[]},'the physical October sheet owns overlapping dates');
+console.log('PASS: IM unique IDs, OPT assembled rows without IDs or positive quantities, employee grouping, FBS points without new counters, unchanged scores, monthly XLSX formulas, totals and filter.');
