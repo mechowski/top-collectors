@@ -448,7 +448,7 @@ function renderCachedDashboard(cached) {
   return true;
 }
 
-async function loadMainData() {
+async function loadMainData({includeShipments=true}={}) {
   if (!state.config.sheetUrl) return null;
 
   const dateSets = {};
@@ -461,7 +461,7 @@ async function loadMainData() {
     }
   }
 
-  if(isWorkday(moscowDate()))uniqueDates.set(carrierToday(), null);
+  if(includeShipments&&isWorkday(moscowDate()))uniqueDates.set(carrierToday(), null);
   const entries = [...uniqueDates.keys()];
   const sheets = await Promise.all(
     entries.map(async name => {
@@ -475,7 +475,7 @@ async function loadMainData() {
   );
 
   const byName = new Map(sheets);
-  updateCarrierData(byName.get(carrierToday()), state.config);
+  if(includeShipments)updateCarrierData(byName.get(carrierToday()), state.config);
   if (entries.length&&!sheets.some(([, sheet]) => sheet)) {
     throw new Error('Не найдены листы с датами за текущий период. Проверьте доступ и названия листов дд.мм.гггг.');
   }
@@ -529,10 +529,10 @@ function resolveWholesaleColumns(headers) {
   return { nameIndex, qtyIndex, typeIndex };
 }
 
-async function loadWholesaleData() {
+async function loadWholesaleData({includeShipments=true}={}) {
   if (!state.config.wholesaleSheetUrl) return null;
 
-  const ranges=activePeriodTypes().map(wholesalePeriod),progressTarget=nextWorkday(moscowDate()),names=[...new Set([...ranges.flatMap(wholesaleSheetNames),`Путевой лист ${MONTH_NAMES[progressTarget.getMonth()]}`])];
+  const ranges=activePeriodTypes().map(wholesalePeriod),progressTarget=nextWorkday(moscowDate()),names=[...new Set([...ranges.flatMap(wholesaleSheetNames),...(includeShipments?[`Путевой лист ${MONTH_NAMES[progressTarget.getMonth()]}`]:[])])];
   const sheets=await Promise.all(names.map(async name=>{try{return {name,sheet:await fetchWholesaleSheet({name})};}catch(error){return {name,error};}}));
   const available=sheets.filter(item=>item.sheet);
   if(!available.length)throw new Error('Нет доступных месячных путевых листов.');
@@ -554,7 +554,7 @@ async function loadWholesaleData() {
     return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
   }).map(item=>item.name);
   if(typeof noteWaybillDates==='function')noteWaybillDates([...rows,...fbsRows]);
-  if(typeof updateWholesaleProgress==='function')updateWholesaleProgress(available,progressTarget);
+  if(includeShipments&&typeof updateWholesaleProgress==='function')updateWholesaleProgress(available,progressTarget);
   const wholesale = {};
   const fbs = {};
 
@@ -824,4 +824,3 @@ updateWeightButtonVisibility();
 renderCachedDashboard(loadDashboardData());
 startTimer();
 loadAll();
-

@@ -7,7 +7,7 @@ services:
     environment:
       DATABASE_URL: postgresql://smena:${DB_PASSWORD:?Run setup first}@db:5432/smena
       ADMIN_HASH: ${ADMIN_HASH:?Run setup first}
-      APP_ORIGIN: http://localhost:3000
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       TZ: Europe/Moscow
     depends_on:
       db:

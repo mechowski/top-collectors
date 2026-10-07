@@ -14,7 +14,15 @@ await svc.get(input);assert.equal(calls,firstCalls,'archive must not read source
 assert.equal((await db.query('SELECT * FROM daily_totals')).rows[0].data[0].score,1);
 settings={...settings,weights:{...settings.weights,multipliers:{кофе:3}}};const weighted=await svc.get(input);assert.equal(weighted.dashboard.main.today.data[0].score,3);assert.notEqual(weighted.version,a.version);assert.equal((await db.query('SELECT * FROM calculation_versions')).rows.length,2);
 const beforeUpgrade=calls;await db.query("UPDATE period_results SET result=jsonb_set(result,'{reportOrders,version}','3')");const upgraded=await svc.get(input);assert(calls>beforeUpgrade);assert.equal(upgraded.reportOrders.version,REPORT_ORDERS_VERSION);assert.deepEqual(upgraded.dashboard,weighted.dashboard);
+const coldService=new DashboardService(db,async()=>settings,reader);const reusedDaily=await coldService.get(input,true);assert.deepEqual(reusedDaily.dashboard,weighted.dashboard);assert(![...coldService.cache.entries.keys()].some(key=>key.startsWith('daily:')),'a cold process reads matching daily calculations from PostgreSQL');
 broken=true;const failed=await svc.get(input,true);assert.equal(failed.stale,true);assert.equal(failed.dashboard.main.today.data[0].score,3);assert(failed.errors.length);assert.equal((await db.query('SELECT * FROM period_results')).rows.length,2);
 const newSvc=new DashboardService(db,async()=>settings,reader);const restored=await newSvc.get(input);assert.equal(restored.dashboard.main.today.data[0].score,3,'restart must preserve archive');
 assert((await db.query('SELECT * FROM sync_log')).rows.length>=3);
+await db.query("UPDATE period_results SET key='legacy:'||key");const upgradedOffline=await newSvc.get(input,true);assert.equal(upgradedOffline.stale,true);assert.equal(upgradedOffline.dashboard.main.today.data[0].score,3,'server upgrade retains the previous successful result with identical settings');
+broken=false;let now=Date.now(),ready=false,progressCalls=0;
+const separated=new DashboardService(db,async()=>settings,reader,{clock:()=>now,progress:async()=>{progressCalls++;return {carriers:{date:'07.10.2026',stats:[],error:''},wholesaleProgress:{date:'07.10.2026',stats:{total:1,assembled:ready?1:0,percent:ready?100:0},error:''},errors:[]}}});
+const archive={live:false,anchor:'15.09.2026',type:'month'};
+const oldProgress=await separated.get(archive);assert.equal(oldProgress.wholesaleProgress.stats.assembled,0);const archiveCalls=calls;
+ready=true;now+=20000;const freshProgress=await separated.get(archive);assert.equal(freshProgress.wholesaleProgress.stats.assembled,1);assert.equal(calls,archiveCalls,'updating shipments must not reread the historical rating');assert.equal(progressCalls,2);
+assert.deepEqual(freshProgress.dashboard,oldProgress.dashboard);assert.notEqual(freshProgress.etag,oldProgress.etag);
 await pg.close();console.log('PASS: PostgreSQL schema, transactions, archive reuse, settings versions, stale fallback, deduplication and restart');

@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {scryptSync} from 'node:crypto';
+import {once} from 'node:events';
+import {PGlite} from '@electric-sql/pglite';
+import {Pool} from 'pg';
+import {initializeDatabase} from '../../server/database.mjs';
+import {createApp} from '../../server/app.mjs';
+import {Snapshots} from '../../server/repositories/snapshots.mjs';
+import {GoogleSheets,sheetId} from '../../server/sources/google-sheets.mjs';
+import {DashboardService} from '../../server/services/service.mjs';
+import {EnginePool} from '../../server/services/engine-pool.mjs';
+const real=Boolean(process.env.TEST_DATABASE_URL),pg=real?new Pool({connectionString:process.env.TEST_DATABASE_URL}):new PGlite();let failPublish=false;
+async function query(target,sql,args){
+ if(failPublish&&sql.startsWith('INSERT INTO period_results'))throw Error('simulated transaction failure');
+ const result=!real&&!args&&sql.split(';').filter(s=>s.trim()).length>1?(await pg.exec(sql)).at(-1):await target.query(sql,args);
+ return {...result,rowCount:result.rows?.length||0};
+}
+const db={query:(...args)=>query(pg,...args),async connect(){if(!real)return {...this,release(){}};const client=await pg.connect();return {query:(...args)=>query(client,...args),release:()=>client.release()}}};
+await initializeDatabase(db);
+const config={sheetUrl:'https://docs.google.com/spreadsheets/d/test/edit',nameCol:'0',statusCol:'1',grindCol:'2'};
+await db.query('UPDATE settings SET value=$1 WHERE id=1',[JSON.stringify({config,weights:{}})]);
+const settings=async()=>(await db.query('SELECT value FROM settings WHERE id=1')).rows[0].value;
+let requests=0,missing=false,extra=false;
+const body='ФИО Сборщика,Статус,Помол,Доставка,Код\nАнна,Собран,,Яндекс,A1';
+const source=new GoogleSheets(new Snapshots(db),{fetcher:async url=>{requests++;const absent=missing&&url.searchParams.get('sheet')==='05.10.2026';return new Response(absent?'missing':body+(extra?'\nАнна,Собран,,Яндекс,A2':''),{status:absent?404:200})}});
+const pool=new EnginePool({size:1});
+const service=new DashboardService(db,settings,(url,sheet,query,year,options)=>source.read(sheetId(url),sheet,query,{year,...options}),{engine:pool.calculate,progress:pool.shipments});await service.initialize();
+const origin='http://localhost:3000',salt='test-salt',adminHash=salt+':'+scryptSync('test-password',salt,64).toString('hex');
+const server=createApp({db,settings,dashboards:service,csv:(...args)=>source.read(...args),origin,adminHash,exportWorkbook:pool.workbook});server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+const get=path=>fetch(base+path);let cookie;
+const post=(path,value,authenticated=true)=>fetch(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(authenticated&&cookie?{Cookie:cookie}:{})},body:JSON.stringify(value)});
+try {
+ assert.equal((await get('/api/health')).status,200);assert.equal((await (await get('/api/bootstrap')).json()).admin,false);
+ assert.equal((await fetch(base+'/api/sync',{method:'POST'})).status,403);assert.equal((await post('/api/sync',{},false)).status,401);
+ assert.equal((await post('/api/login',{password:'wrong'},false)).status,401);
+ const login=await post('/api/login',{password:'test-password'},false);assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];assert(login.headers.get('set-cookie').includes('HttpOnly'));
+ const query='?live=false&anchor=05.10.2026&type=today';const initial=await (await get('/api/dashboard'+query)).json();assert.equal(initial.dashboard.main.today.data[0].score,1);
+ const unchanged=await (await get('/api/dashboard'+query+'&etag='+initial.etag)).json();assert.equal(unchanged.unchanged,true);
+ const html=await (await get('/')).text();assert(html.includes('js/local-client.js'));const asset=await get('/js/app.js');const etag=asset.headers.get('etag');assert(etag);assert(!(await asset.text()).trim().endsWith('loadAll();'));assert.equal((await fetch(base+'/js/app.js',{headers:{'If-None-Match':etag}})).status,304);
+ assert.equal((await get('/api/csv?url='+encodeURIComponent('https://docs.google.com/spreadsheets/d/other/edit'))).status,403);
+ const exported=await get('/api/export'+query);assert.equal(Buffer.from(await exported.arrayBuffer()).readUInt32LE(0),0x04034b50);
+ const input={live:false,anchor:'05.10.2026',type:'today'},before=requests;
+ const syncResponse=await post('/api/sync',input),synced=await syncResponse.json();assert.equal(syncResponse.status,200,JSON.stringify(synced));assert.equal(synced.dashboard.main.today.data[0].score,1);assert(requests>before);
+ missing=true;const failed=await (await post('/api/sync',input)).json();assert.equal(failed.stale,true);assert.equal(failed.dashboard.main.today.data[0].score,1);assert(failed.errors.some(text=>text.includes('устаревшие')));
+ missing=false;extra=true;failPublish=true;
+ await assert.rejects(service.get(input,true),/simulated transaction failure/);failPublish=false;
+ assert.equal((await db.query("SELECT data FROM daily_totals WHERE day='05.10.2026'")).rows[0].data[0].score,1,'failed generation rolls back daily updates');
+}finally{server.stop();service.stop();await new Promise(resolve=>server.close(resolve));await service.drain();await pool.close();if(real)await pg.end();else await pg.close()}
+console.log('PASS: real HTTP routes, sessions/origin, conditional assets, worker export, forced sync, disappearing sheet protection and transactional rollback');

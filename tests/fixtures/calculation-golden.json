@@ -1,0 +1,81 @@
+{
+  "headers": [
+    "ФИО Сборщика",
+    "Статус",
+    "Помол",
+    "Раздел"
+  ],
+  "config": {
+    "nameCol": "0",
+    "statusCol": "1",
+    "grindCol": "2"
+  },
+  "weights": {
+    "кофе": 2,
+    "чай": 0
+  },
+  "expected": {
+    "data": [
+      {
+        "name": "Анна",
+        "assembled": 27,
+        "grinds": 8,
+        "score": 44
+      },
+      {
+        "name": "Борис",
+        "assembled": 13,
+        "grinds": 4,
+        "score": 21
+      },
+      {
+        "name": "Ирина",
+        "assembled": 13,
+        "grinds": 3,
+        "score": 19
+      },
+      {
+        "name": "Ёлкин",
+        "assembled": 13,
+        "grinds": 3,
+        "score": 0
+      }
+    ],
+    "totals": {
+      "assembled": 66,
+      "grinds": 18,
+      "score": 84
+    }
+  },
+  "input": {
+    "count": 160,
+    "names": [
+      "Анна",
+      " АННА ",
+      "Борис",
+      "-",
+      "Ёлкин",
+      "Ирина"
+    ],
+    "statuses": [
+      "Собран",
+      "Ждем",
+      "Отмена",
+      " собран "
+    ],
+    "grinds": [
+      "",
+      "Да",
+      "нет",
+      "0",
+      "false",
+      "—",
+      "помол"
+    ],
+    "sections": [
+      "Кофе",
+      "Чай",
+      "Иное"
+    ]
+  }
+}

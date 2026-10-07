@@ -1,3 +1,13 @@
+// One calculation implementation for the browser and the Node server.
+(function(root,factory){
+  if(typeof module==='object'&&module.exports)module.exports=factory;
+  else Object.assign(root,factory({
+    norm:value=>norm(value),sheetName:value=>sheetName(value),parseDateMarker:value=>parseDateMarker(value),
+    weightNorm:value=>typeof weightNorm==='function'?weightNorm(value):norm(value).replace(/\s+/g,' '),
+    getState:()=>typeof state==='undefined'?null:state,
+    getWeights:()=>typeof weightState==='undefined'?null:weightState
+  }));
+})(globalThis,function createCalculations({norm,sheetName,parseDateMarker,weightNorm,getState=()=>null,getWeights=()=>null}) {
 const GARBAGE_COLLECTOR_NAMES = new Set([
   '-',
   '**фиосборщика',
@@ -73,12 +83,13 @@ function collectMainStats(sheets, config, weights = {}) {
 
   for (const sheet of sheets) {
     if(!sheet.rows?.some(row=>row.some(cell=>String(cell??'').trim())))continue;
-    const reference=config.columnHeaders||(typeof state!=='undefined'?state.headers:null);
+    const reference=config.columnHeaders||getState()?.headers;
     const nameIndex=mappedColumn(sheet.headers,config.nameCol,reference,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);
     const statusIndex=mappedColumn(sheet.headers,config.statusCol,reference,[/^статус$/]);
     const grindIndex=mappedColumn(sheet.headers,config.grindCol,reference,[/^помол$/]);
-    const configuredWeightColumn = typeof weightState !== 'undefined' ? Number(weightState.columnIndex) : -1;
-    const weightReference=typeof weightState!=='undefined'&&weightState.columnHeader?[weightState.columnHeader]:reference;
+    const weightState=getWeights();
+    const configuredWeightColumn = weightState ? Number(weightState.columnIndex) : -1;
+    const weightReference=weightState&&weightState.columnHeader?[weightState.columnHeader]:reference;
     const sectionIndex = configuredWeightColumn >= 0 && configuredWeightColumn < sheet.headers.length
       ? mappedColumn(sheet.headers,weightReference===reference?configuredWeightColumn:0,weightReference,[])
       : sheet.headers.findIndex(header => norm(header).replace(/^\*+|\*+$/g, '') === 'раздел');
@@ -230,3 +241,6 @@ function rankGapCells(items,index,metric) {
   };
   return `<div class="rank-gap" aria-label="Отставание от лидера">${gap(items[0])}</div><div class="rank-gap" aria-label="Отставание от предыдущего места">${gap(items[Math.max(0,index-1)])}</div>`;
 }
+
+return {personKey,displayName,headerKey,mappedColumn,hasGrindValue,validColumn,parseQty,collectMainStats,calcMain,calcMainTotals,isGarbageCollectorName,isFbsType,rowsByDates,calcQuantity,shiftDatesByPerson,withShiftMetrics,monthlyRanking,formatAverage,rankGapCells};
+});
