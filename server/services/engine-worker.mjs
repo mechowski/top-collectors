@@ -1,7 +1,7 @@
-import {parentPort} from 'node:worker_threads';
+import {parentPort,workerData} from 'node:worker_threads';
 import {calculate,shipments,workbook} from './engine.mjs';
 import {CalculationCache} from './calculation-cache.mjs';
-const cache=new CalculationCache(),reads=new Map();let sequence=0;
+const cache=new CalculationCache(workerData?.cacheBytes),reads=new Map();let sequence=0;
 parentPort.on('message',async message=>{
  if(message.type==='read-result') {
   const pending=reads.get(message.readId);if(!pending)return;reads.delete(message.readId);

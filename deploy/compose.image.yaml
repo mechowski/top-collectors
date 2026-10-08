@@ -1,0 +1,4 @@
+# Pin a reviewed commit tag after manually publishing the image workflow.
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to a published GHCR commit tag}

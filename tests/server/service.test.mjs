@@ -23,6 +23,6 @@ broken=false;let now=Date.now(),ready=false,progressCalls=0;
 const separated=new DashboardService(db,async()=>settings,reader,{clock:()=>now,progress:async()=>{progressCalls++;return {carriers:{date:'07.10.2026',stats:[],error:''},wholesaleProgress:{date:'07.10.2026',stats:{total:1,assembled:ready?1:0,percent:ready?100:0},error:''},errors:[]}}});
 const archive={live:false,anchor:'15.09.2026',type:'month'};
 const oldProgress=await separated.get(archive);assert.equal(oldProgress.wholesaleProgress.stats.assembled,0);const archiveCalls=calls;
-ready=true;now+=20000;const freshProgress=await separated.get(archive);assert.equal(freshProgress.wholesaleProgress.stats.assembled,1);assert.equal(calls,archiveCalls,'updating shipments must not reread the historical rating');assert.equal(progressCalls,2);
+ready=true;now+=61000;const freshProgress=await separated.get(archive);assert.equal(freshProgress.wholesaleProgress.stats.assembled,1);assert.equal(calls,archiveCalls,'updating shipments must not reread the historical rating');assert.equal(progressCalls,2);
 assert.deepEqual(freshProgress.dashboard,oldProgress.dashboard);assert.notEqual(freshProgress.etag,oldProgress.etag);
 await pg.close();console.log('PASS: PostgreSQL schema, transactions, archive reuse, settings versions, stale fallback, deduplication and restart');

@@ -11,8 +11,9 @@ function moscowParts(now) {
   return Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(now).map(p => [p.type, p.value]));
 }
 export class GoogleSheets {
-  constructor(snapshots, {fetcher = fetch, clock = () => new Date(), limit = concurrencyLimit()} = {}) {
-    this.snapshots = snapshots; this.fetcher = fetcher; this.clock = clock; this.limit = limit; this.jobs = new Jobs();
+  constructor(snapshots, {fetcher = fetch, clock = () => new Date(), limit = concurrencyLimit(), todayTtlMs = 60000} = {}) {
+    if(!Number.isSafeInteger(todayTtlMs)||todayTtlMs<1000)throw new RangeError('todayTtlMs must be at least 1000');
+    this.snapshots = snapshots; this.fetcher = fetcher; this.clock = clock; this.limit = limit; this.todayTtlMs=todayTtlMs;this.jobs = new Jobs();
   }
   read(id, sheet, query = '', options = {}) {
     const year = options.year || Number(moscowParts(this.clock()).year);
@@ -22,7 +23,7 @@ export class GoogleSheets {
   async load(key, id, sheet, query, year, force) {
     const cached = await this.snapshots.get(key), now = this.clock(), parts = moscowParts(now);
     const today = `${parts.day}.${parts.month}.${parts.year}`;
-    const ttl = query ? 6*3600000 : sheet === today ? 15000 : sheet === `Путевой лист ${months[Number(parts.month)-1]}` ? 60000 : 24*3600000;
+    const ttl = query ? 6*3600000 : sheet === today ? this.todayTtlMs : sheet === `Путевой лист ${months[Number(parts.month)-1]}` ? 60000 : 24*3600000;
     const dated = /^\d{2}\.\d{2}\.\d{4}$/.test(sheet);
     const past = year < Number(parts.year) || (dated && new Date(sheet.split('.').reverse().join('-')).getTime() < now.getTime()-3*86400000);
     const age = cached ? now-new Date(cached.fetched_at) : Infinity;

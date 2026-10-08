@@ -2,12 +2,27 @@ services:
   app:
     build: .
     restart: unless-stopped
+    stop_grace_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "127.0.0.1:3000:3000"
     environment:
       DATABASE_URL: postgresql://smena:${DB_PASSWORD:?Run setup first}@db:5432/smena
       ADMIN_HASH: ${ADMIN_HASH:?Run setup first}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      NODE_ENV: production
+      ENGINE_WORKERS: ${ENGINE_WORKERS:-2}
+      ENGINE_QUEUE_CAPACITY: ${ENGINE_QUEUE_CAPACITY:-32}
+      WORKER_CACHE_MIB: ${WORKER_CACHE_MIB:-64}
+      MAIN_CACHE_MIB: ${MAIN_CACHE_MIB:-64}
+      PG_POOL_MAX: ${PG_POOL_MAX:-8}
+      EXPORT_CACHE_MIB: ${EXPORT_CACHE_MIB:-64}
+      EXPORT_CACHE_TTL_SECONDS: ${EXPORT_CACHE_TTL_SECONDS:-86400}
+      EXPORT_CACHE_ENTRIES: ${EXPORT_CACHE_ENTRIES:-64}
       TZ: Europe/Moscow
     depends_on:
       db:
@@ -15,6 +30,11 @@ services:
   db:
     image: postgres:17-bookworm
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       POSTGRES_DB: smena
       POSTGRES_USER: smena

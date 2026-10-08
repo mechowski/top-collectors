@@ -26,4 +26,13 @@ await Promise.all([first,second,third]);assert.equal(peak,1,'a newcomer cannot t
 const observed=[];
 await calculate({config:{wholesaleSheetUrl:'way',wholesaleNameCol:'0',wholesaleQtyCol:'1',fbsTypeCol:3},weights:{}},requestSelection({live:false,anchor:'31.12.2025',type:'month'}),async(url,name,query,year)=>{observed.push([name,year]);return {body:`ФИО,Кол-во шт в заказе,Статус,Тип,Код\n${name.includes('Январь')?'01.01.2026':'25.12.2025'},,,,\nАнна,5,Собран,Опт,A1`}},{includeShipments:false});
 assert(observed.some(([name,year])=>name==='Путевой лист Январь'&&year===2026));assert(!observed.some(([name,year])=>name==='Путевой лист Январь'&&year===2025));
+assert.equal(observed.length,2,'an archive calculation must fetch only its December/January sheets');
+const mainYears=[];
+await calculate({config:{sheetUrl:'im',nameCol:'0',statusCol:'1',grindCol:'2'},weights:{}},requestSelection({live:false,anchor:'31.12.2025',type:'week'}),async(url,name,query,year)=>{mainYears.push([name,year]);return {body:'ФИО Сборщика,Статус,Помол\nАнна,Собран,'}},{includeShipments:false});
+assert(mainYears.some(([name,year])=>name==='01.01.2026'&&year===2026),'IM source year follows the dated sheet across December/January');
+let minuteNow=new Date('2026-10-08T09:00:00Z'),minuteCalls=0;
+const minuteRows=new Map(),minuteStore={async get(key){return minuteRows.get(key)},async save(key,body,status=200){minuteRows.set(key,{body,status,fetched_at:new Date(minuteNow)})}};
+const minuteSource=new GoogleSheets(minuteStore,{clock:()=>minuteNow,fetcher:async()=>{minuteCalls++;return new Response('ФИО,Статус\nАнна,Собран')}});
+await minuteSource.read('test','08.10.2026');minuteNow=new Date(+minuteNow+59000);await minuteSource.read('test','08.10.2026');assert.equal(minuteCalls,1);
+minuteNow=new Date(+minuteNow+1001);await minuteSource.read('test','08.10.2026');assert.equal(minuteCalls,2,'today source refreshes once per minute');
 console.log('PASS: disappearing imported sheets, forced follow-ups, negative cache, queue handoff/capacity and cross-year source requests');

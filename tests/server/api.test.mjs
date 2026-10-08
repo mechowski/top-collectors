@@ -9,6 +9,7 @@ import {Snapshots} from '../../server/repositories/snapshots.mjs';
 import {GoogleSheets,sheetId} from '../../server/sources/google-sheets.mjs';
 import {DashboardService} from '../../server/services/service.mjs';
 import {EnginePool} from '../../server/services/engine-pool.mjs';
+import {ExportCache} from '../../server/services/export-cache.mjs';
 const real=Boolean(process.env.TEST_DATABASE_URL),pg=real?new Pool({connectionString:process.env.TEST_DATABASE_URL}):new PGlite();let failPublish=false;
 async function query(target,sql,args){
  if(failPublish&&sql.startsWith('INSERT INTO period_results'))throw Error('simulated transaction failure');
@@ -24,9 +25,10 @@ let requests=0,missing=false,extra=false;
 const body='ФИО Сборщика,Статус,Помол,Доставка,Код\nАнна,Собран,,Яндекс,A1';
 const source=new GoogleSheets(new Snapshots(db),{fetcher:async url=>{requests++;const absent=missing&&url.searchParams.get('sheet')==='05.10.2026';return new Response(absent?'missing':body+(extra?'\nАнна,Собран,,Яндекс,A2':''),{status:absent?404:200})}});
 const pool=new EnginePool({size:1});
+const exports=new ExportCache(db,pool.workbook);await exports.initialize();
 const service=new DashboardService(db,settings,(url,sheet,query,year,options)=>source.read(sheetId(url),sheet,query,{year,...options}),{engine:pool.calculate,progress:pool.shipments});await service.initialize();
 const origin='http://localhost:3000',salt='test-salt',adminHash=salt+':'+scryptSync('test-password',salt,64).toString('hex');
-const server=createApp({db,settings,dashboards:service,csv:(...args)=>source.read(...args),origin,adminHash,exportWorkbook:pool.workbook});server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
+const server=createApp({db,settings,dashboards:service,csv:(...args)=>source.read(...args),origin,adminHash,exportWorkbook:(...args)=>exports.get(...args)});server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
 const get=path=>fetch(base+path);let cookie;
 const post=(path,value,authenticated=true)=>fetch(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(authenticated&&cookie?{Cookie:cookie}:{})},body:JSON.stringify(value)});
 try {
@@ -36,14 +38,29 @@ try {
  const login=await post('/api/login',{password:'test-password'},false);assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];assert(login.headers.get('set-cookie').includes('HttpOnly'));
  const query='?live=false&anchor=05.10.2026&type=today';const initial=await (await get('/api/dashboard'+query)).json();assert.equal(initial.dashboard.main.today.data[0].score,1);
  const unchanged=await (await get('/api/dashboard'+query+'&etag='+initial.etag)).json();assert.equal(unchanged.unchanged,true);
+ const ordinaryGet=service.get.bind(service);
+ service.get=async(...args)=>({...await ordinaryGet(...args),errors:['Отгрузки ИМ: временно недоступны']});
+ try {
+  const warning=await (await get('/api/dashboard'+query+'&etag='+initial.etag)).json();
+  assert.equal(warning.unchanged,undefined,'an unchanged response must not hide warnings in the existing client');assert.deepEqual(warning.errors,['Отгрузки ИМ: временно недоступны']);
+ }finally{service.get=ordinaryGet;}
  const html=await (await get('/')).text();assert(html.includes('js/local-client.js'));const asset=await get('/js/app.js');const etag=asset.headers.get('etag');assert(etag);assert(!(await asset.text()).trim().endsWith('loadAll();'));assert.equal((await fetch(base+'/js/app.js',{headers:{'If-None-Match':etag}})).status,304);
  assert.equal((await get('/api/csv?url='+encodeURIComponent('https://docs.google.com/spreadsheets/d/other/edit'))).status,403);
- const exported=await get('/api/export'+query);assert.equal(Buffer.from(await exported.arrayBuffer()).readUInt32LE(0),0x04034b50);
+ const exported=await get('/api/export'+query),exportedBytes=Buffer.from(await exported.arrayBuffer());assert.equal(exportedBytes.readUInt32LE(0),0x04034b50);
+ assert.deepEqual(Buffer.from(await (await get('/api/export'+query)).arrayBuffer()),exportedBytes);assert.equal(exports.stats().builds,1,'HTTP repeated export reuses stored workbook');
  const input={live:false,anchor:'05.10.2026',type:'today'},before=requests;
  const syncResponse=await post('/api/sync',input),synced=await syncResponse.json();assert.equal(syncResponse.status,200,JSON.stringify(synced));assert.equal(synced.dashboard.main.today.data[0].score,1);assert(requests>before);
  missing=true;const failed=await (await post('/api/sync',input)).json();assert.equal(failed.stale,true);assert.equal(failed.dashboard.main.today.data[0].score,1);assert(failed.errors.some(text=>text.includes('устаревшие')));
  missing=false;extra=true;failPublish=true;
  await assert.rejects(service.get(input,true),/simulated transaction failure/);failPublish=false;
  assert.equal((await db.query("SELECT data FROM daily_totals WHERE day='05.10.2026'")).rows[0].data[0].score,1,'failed generation rolls back daily updates');
-}finally{server.stop();service.stop();await new Promise(resolve=>server.close(resolve));await service.drain();await pool.close();if(real)await pg.end();else await pg.close()}
-console.log('PASS: real HTTP routes, sessions/origin, conditional assets, worker export, forced sync, disappearing sheet protection and transactional rollback');
+ const monthQuery='?live=false&anchor=15.09.2026&type=month',archived=await (await get('/api/dashboard'+monthQuery)).json();
+ assert.equal(archived.archived.frozen,true);assert.equal(archived.reportOrders.periods.month.main.total,2);
+ assert.equal((await db.query('SELECT count(*)::int AS total FROM month_archives')).rows[0].total,1);
+ const monthBytes=Buffer.from(await (await get('/api/export'+monthQuery)).arrayBuffer()),built=exports.stats().builds;
+ const update=await fetch(base+'/api/settings',{method:'PUT',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify({weights:{multipliers:{кофе:9}}})});assert.equal(update.status,200);
+ const frozen=await (await get('/api/dashboard'+monthQuery)).json();assert.deepEqual(frozen.dashboard,archived.dashboard);assert.deepEqual(frozen.settings.weights,{multipliers:{кофе:9}});
+ assert.notEqual(frozen.etag,archived.etag,'current admin settings changes must invalidate the dashboard response, while archive points stay fixed');
+ assert.deepEqual(Buffer.from(await (await get('/api/export'+monthQuery)).arrayBuffer()),monthBytes);assert.equal(exports.stats().builds,built,'new current weights cannot invalidate frozen monthly workbook');
+}finally{server.stop();service.stop();await new Promise(resolve=>server.close(resolve));await service.drain();await exports.drain();await pool.close();if(real)await pg.end();else await pg.close()}
+console.log('PASS: real HTTP routes, sessions/origin, cached worker exports, frozen compressed month, current admin settings, forced sync and transactional rollback');
