@@ -4,11 +4,12 @@ import {promisify} from 'node:util';
 import {workbook,requestSelection} from './services/engine.mjs';
 import {sheetId} from './sources/google-sheets.mjs';
 import {StaticAssets} from './static.mjs';
+import {CalendarService} from './services/calendar.mjs';
 const scrypt=promisify(scryptCallback);
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 
-export function createApp({db,dashboards,csv,settings,origin='http://localhost:3000',adminHash,exportWorkbook=workbook,diagnostics=()=>({})}) {
+export function createApp({db,dashboards,csv,settings,origin='http://localhost:3000',adminHash,exportWorkbook=workbook,diagnostics=()=>({}),calendar=new CalendarService(settings,(url,sheet,query,year)=>csv(sheetId(url),sheet,query,{year}))}) {
  const attempts=new Map(),assets=new StaticAssets();
  const cleanup=setInterval(()=>{db.query('DELETE FROM sessions WHERE expires<now()').catch(console.error);for(const [key,v] of attempts)if(v.until<Date.now())attempts.delete(key);},60000).unref();
 async function body(req){let text='';for await(const chunk of req){text+=chunk;if(Buffer.byteLength(text)>100000)throw fail('Слишком большой запрос',413);}try{return JSON.parse(text||'{}');}catch{throw fail('Некорректный JSON');}}
@@ -16,6 +17,7 @@ async function admin(req){const cookie=(req.headers.cookie||'').match(/(?:^|;\s*
 const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin);
  if(req.method!=='GET'&&req.headers.origin!==origin)throw fail('Недопустимый источник запроса',403);
  if(url.pathname==='/api/dashboard'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{background:true});if(input.etag===result.etag&&!result.stale&&!result.errors.length)return send({unchanged:true,updatedAt:result.updatedAt});return send(result);}
+ if(url.pathname==='/api/calendar'&&req.method==='GET')return send(await calendar.get(Object.fromEntries(url.searchParams)));
  if(url.pathname==='/api/sync/status'&&req.method==='GET')return send({...dashboards.lastStatus,rebuilding:dashboards.rebuilding,...diagnostics()});
  if(url.pathname==='/api/sync'&&req.method==='POST'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send(await dashboards.get(await body(req),true));}
  if(url.pathname==='/api/export'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{includeProgress:false});const bytes=await exportWorkbook(result,requestSelection(input),input.scope||'selected',input.category||'summary');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition','attachment; filename="smena-report.xlsx"');return res.end(bytes);}
@@ -32,5 +34,6 @@ const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{
  const filename=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!/^(?:(?:index|migrate)\.html|js\/[\w-]+\.js|css\/[\w-]+\.css)$/.test(filename)||filename==='build.mjs')throw fail('Файл не найден',404);const asset=await assets.get(filename);res.setHeader('Content-Type',asset.type);if(!filename.endsWith('.html')){res.setHeader('Cache-Control','no-cache');res.setHeader('ETag',asset.etag);if(req.headers['if-none-match']===asset.etag){res.writeHead(304);return res.end();}}res.end(asset.file);
  }catch(error){if(!error.status)console.error(error);send({error:error.status?error.message:'Сервер временно недоступен'},error.status||500);}});
  server.stop=()=>clearInterval(cleanup);
+ server.drain=()=>calendar.drain();
  return server;
 }

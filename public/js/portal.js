@@ -2,6 +2,10 @@
   const periodNames = {today:'День',week:'Неделя',month:'Месяц'};
   const categoryNames = {summary:'Общий рейтинг',main:'Сборка ИМ',wholesale:'Сборка опта',fbs:'Сборка ФБС'};
   const $id = id => document.getElementById(id);
+  const employeeRoots={summary:'peopleOverall',main:'rows',wholesale:'wholesaleRows',fbs:'fbsRows'};
+  const employeeRows='.people-overall-row,.row,.wholesale-row';
+  const normalizeName=value=>String(value||'').trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
+  let employeeNames=new WeakMap(),employeeFilterQueued=false;
   function setRoute() {
     const route = location.hash === '#home' ? 'home' : location.hash === '#drips' ? 'drips' : 'collectors';
     $id('homeView').hidden = route !== 'home';
@@ -30,15 +34,26 @@
     document.dispatchEvent(new Event('category-selected'));
   }
   function filterEmployees() {
-    const query=$id('employeeSearch').value.trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
-    let matches=0, total=0;
-    document.querySelectorAll('.people-overall-row,.row,.wholesale-row').forEach(row=>{
-      const name=(row.querySelector('.name')?.textContent||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
-      row.hidden=Boolean(query&&!name.includes(query));
-      const panel=row.closest('[data-panel]'),period=row.closest('[data-result-period]');
-      if(panel&&!panel.hidden&&(!period||period.dataset.resultPeriod===document.body.dataset.period)){total++;if(!row.hidden)matches++;}
+    employeeFilterQueued=false;
+    const query=normalizeName($id('employeeSearch').value),period=document.body.dataset.period;
+    const root=$id(employeeRoots[document.body.dataset.category]+period[0].toUpperCase()+period.slice(1));
+    const rows=root?.querySelectorAll(employeeRows)||[];
+    let matches=0;
+    rows.forEach(row=>{
+      if(!employeeNames.has(row))employeeNames.set(row,normalizeName(row.querySelector('.name')?.textContent));
+      const hidden=Boolean(query&&!employeeNames.get(row).includes(query));
+      if(row.hidden!==hidden)row.hidden=hidden;
+      if(!hidden)matches++;
     });
-    const notice=$id('searchNotice');notice.hidden=!query;notice.textContent=matches?`Найдено: ${matches}. Расчёты и отчёт включают всех сотрудников.`:total?'Сотрудники не найдены. Попробуйте другое имя.':'В выбранном периоде пока нет сотрудников.';
+    const notice=$id('searchNotice'),message=matches?`Найдено: ${matches}. Расчёты и отчёт включают всех сотрудников.`:rows.length?'Сотрудники не найдены. Попробуйте другое имя.':'В выбранном периоде пока нет сотрудников.';
+    notice.hidden=!query;if(notice.textContent!==message)notice.textContent=message;
+  }
+  function scheduleEmployeeFilter(event) {
+    if(state.busy||event.dataChanged===false)return;
+    employeeNames=new WeakMap();
+    if(employeeFilterQueued)return;
+    employeeFilterQueued=true;
+    queueMicrotask(()=>{if(employeeFilterQueued)filterEmployees();});
   }
   $id('searchToggle').onclick=()=>{
     const panel=$id('employeeSearchPanel');panel.hidden=!panel.hidden;
@@ -48,8 +63,8 @@
   };
   [$id('adminOpen'),$id('weightOpen')].forEach(button=>button.addEventListener('click',()=>{$id('settingsMenu').open=false;}));
   $id('employeeSearch').addEventListener('input',filterEmployees);
-  document.addEventListener('dashboard-updated',filterEmployees);
-  document.addEventListener('rating-updated',filterEmployees);
+  document.addEventListener('dashboard-updated',scheduleEmployeeFilter);
+  document.addEventListener('rating-updated',scheduleEmployeeFilter);
   document.addEventListener('period-selected',filterEmployees);
   let toastTimer;
   function toast(message) {

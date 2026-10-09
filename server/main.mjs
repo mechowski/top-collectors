@@ -31,5 +31,6 @@ let stopping=false;
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{
  if(stopping)return;stopping=true;clearInterval(cleanup);server.stop();dashboards.stop();
  await new Promise(resolve=>server.close(resolve));
+ await server.drain();
  await dashboards.drain();await sheets.jobs.drain();await exports.drain();await cleanupPending;await engine.close();await db.end();
 });

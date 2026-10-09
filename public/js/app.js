@@ -3,7 +3,7 @@ const DEFAULT_CONFIG = {
   nameCol: '',
   statusCol: '',
   grindCol: '',
-  refreshSec: 15,
+  refreshSec: 60,
   wholesaleSheetUrl: '',
   wholesaleNameCol: '',
   wholesaleQtyCol: '',
@@ -26,6 +26,9 @@ const state = {
 
 const $ = id => document.getElementById(id);
 const PERIOD_TYPES = ['today', 'week', 'month'];
+const ratingMarkup = new WeakMap();
+function setRatingMarkup(element,markup){if(ratingMarkup.get(element)!==markup){element.innerHTML=markup;ratingMarkup.set(element,markup);}}
+function notifyDashboardUpdated(dataChanged){const event=new Event('dashboard-updated');event.dataChanged=dataChanged;document.dispatchEvent(event);}
 
 const periods = {
   today: { rows: 'rowsToday', updated: 'updatedToday', total: 'totalToday', dot: 'dotToday', text: 'periodToday' },
@@ -76,7 +79,7 @@ function loadConfig() {
 
 function syncConfigInputs() {
   $('sheetUrl').value = state.config.sheetUrl;
-  $('refreshSec').value = String(state.config.refreshSec || 15);
+  $('refreshSec').value = String(state.config.refreshSec || 60);
   $('wholesaleSheetUrl').value = state.config.wholesaleSheetUrl || state.config.sheetUrl || '';
 
   ensureFbsConfigUi();
@@ -99,7 +102,7 @@ function saveConfig() {
     nameCol: $('nameCol').value,
     statusCol: $('statusCol').value,
     grindCol: $('grindCol').value,
-    refreshSec: Number($('refreshSec').value) || 15,
+    refreshSec: Number($('refreshSec').value) || 60,
     columnHeaders:[...state.headers],
     wholesaleColumnHeaders:[...state.wholesaleHeaders],
     wholesaleSheetUrl: $('wholesaleSheetUrl').value.trim(),
@@ -334,7 +337,7 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
-  if(rows.innerHTML!==markup)rows.innerHTML=markup;
+  setRatingMarkup(rows,markup);
 
   $(section.updated).textContent = `${loadedText} · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
@@ -370,7 +373,7 @@ function renderMain(type, data, loaded) {
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
-  if(rows.innerHTML!==markup)rows.innerHTML=markup;
+  setRatingMarkup(rows,markup);
 
   $(section.updated).textContent = `${loaded} лист. · ${new Date().toLocaleTimeString('ru-RU')}`;
 }
@@ -614,7 +617,7 @@ function buildOverallStats(main, wholesale, fbs) {
 function renderSectionError(sectionMap) {
   for (const type of PERIOD_TYPES) {
     $(sectionMap[type].updated).textContent = 'Нет данных за выбранный период';
-    $(sectionMap[type].rows).innerHTML = '<div class="empty">Нет данных за выбранный период. Проверьте наличие листа и подключение.</div>';
+    setRatingMarkup($(sectionMap[type].rows),'<div class="empty">Нет данных за выбранный период. Проверьте наличие листа и подключение.</div>');
     setDot(sectionMap, type, true);
   }
 }
@@ -665,13 +668,26 @@ async function loadWholesaleSection() {
   return result;
 }
 
+function collectorsVisible(){return !document.hidden&&(typeof location==='undefined'||!['#home','#drips'].includes(location.hash));}
+function refreshIntervalMs(){return (Number(state.config.refreshSec)||60)*1000;}
+let refreshStarted=false,refreshWasVisible=collectorsVisible();
 function scheduleRefresh(){
   if(state.timer)clearTimeout(state.timer);
-  state.timer=setTimeout(()=>{state.timer=null;loadAll();},(Number(state.config.refreshSec)||15)*1000);
+  state.timer=null;
+  if(!collectorsVisible())return;
+  state.timer=setTimeout(()=>{state.timer=null;if(collectorsVisible())loadAll();},refreshIntervalMs());
   state.timer?.unref?.();
 }
-function startTimer(){scheduleRefresh();}
+function startTimer(){refreshStarted=true;refreshWasVisible=collectorsVisible();scheduleRefresh();}
+function updateCollectorVisibility(){
+ const visible=collectorsVisible(),resumed=visible&&!refreshWasVisible;refreshWasVisible=visible;
+ if(!visible){if(state.timer)clearTimeout(state.timer);state.timer=null;}
+ else if(refreshStarted&&resumed)loadAll();
+}
+document.addEventListener?.('visibilitychange',updateCollectorVisibility);
+if(typeof window!=='undefined'){window.addEventListener?.('hashchange',updateCollectorVisibility);window.addEventListener?.('pageshow',updateCollectorVisibility);window.addEventListener?.('pagehide',()=>{refreshWasVisible=false;if(state.timer)clearTimeout(state.timer);state.timer=null;});}
 async function loadAll() {
+  if(!collectorsVisible()){scheduleRefresh();return;}
   if(state.busy){state.reloadRequested=true;return;}
   if(state.timer){clearTimeout(state.timer);state.timer=null;}
   syncLivePeriod();state.busy=true;state.requestType=activePeriodType();state.dataWarnings=[];state.wholesaleMissing=[];
@@ -680,16 +696,16 @@ async function loadAll() {
   const previous=same?state.dashboard:null;
   const dashboard={overall:null,main:{},wholesale:{},fbs:{}};const errors=[];
   if(!same){state.loadedPeriod=null;for(const map of [periods,wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES)clearUnloadedPeriod(map,type);renderOverallStats(null);}
-  document.dispatchEvent(new Event('dashboard-updated'));
+  notifyDashboardUpdated(false);
   try{
     renderPeriodsLabels();
     const outcomes=await Promise.allSettled([
       (async()=>{
-        if(!state.config.sheetUrl){updateCarrierData(null,state.config);for(const type of PERIOD_TYPES){$(periods[type].rows).innerHTML='<div class="empty">Подключите таблицу сборки в админ-панели.</div>';$(periods[type].updated).textContent='Источник не подключён';}return;}
+        if(!state.config.sheetUrl){updateCarrierData(null,state.config);for(const type of PERIOD_TYPES){setRatingMarkup($(periods[type].rows),'<div class="empty">Подключите таблицу сборки в админ-панели.</div>');$(periods[type].updated).textContent='Источник не подключён';}return;}
         try{dashboard.main=await loadMainData();renderMainData(dashboard.main);}catch(error){errors.push('Сборка ИМ: '+error.message);if(previous?.main){dashboard.main=previous.main;renderMainData(dashboard.main);for(const type of activePeriodTypes())$(periods[type].updated).textContent='Последние успешные данные · обновить не удалось';}else renderSectionError(periods);}
       })(),
       (async()=>{
-        if(!state.config.wholesaleSheetUrl){for(const map of [wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES){$(map[type].rows).innerHTML='<div class="empty">Подключите «Путевой лист» в админ-панели.</div>';$(map[type].updated).textContent='Источник не подключён';}return;}
+        if(!state.config.wholesaleSheetUrl){for(const map of [wholesalePeriods,fbsPeriods])for(const type of PERIOD_TYPES){setRatingMarkup($(map[type].rows),'<div class="empty">Подключите «Путевой лист» в админ-панели.</div>');$(map[type].updated).textContent='Источник не подключён';}return;}
         try{const result=await loadWholesaleData();dashboard.wholesale=result.wholesale;dashboard.fbs=result.fbs;renderQuantityData(result);}catch(error){errors.push('Путевые листы: '+error.message);if(previous?.wholesale){dashboard.wholesale=previous.wholesale;dashboard.fbs=previous.fbs;renderQuantityData(dashboard);for(const map of [wholesalePeriods,fbsPeriods])for(const type of activePeriodTypes())$(map[type].updated).textContent='Последние успешные данные · обновить не удалось';}else{renderSectionError(wholesalePeriods);renderSectionError(fbsPeriods);}}
       })(),
     ]);
@@ -701,7 +717,7 @@ async function loadAll() {
     if(!errors.length&&(Object.keys(dashboard.main).length||Object.keys(dashboard.wholesale).length)){state.lastLoadedAt=Date.now();saveDashboardData(dashboard);}
     $('error').style.display=errors.length?'block':'none';$('error').innerHTML=errors.length?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
   }catch(error){state.lastError='Обновить не удалось: '+error.message;$('error').style.display='block';$('error').innerHTML='<details><summary>Обновить не удалось · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>';}
-  finally{state.busy=false;state.requestType=null;document.dispatchEvent(new Event('dashboard-updated'));if(state.reloadRequested){state.reloadRequested=false;queueMicrotask(loadAll);}else scheduleRefresh();}
+  finally{state.busy=false;state.requestType=null;notifyDashboardUpdated(true);if(state.reloadRequested){state.reloadRequested=false;queueMicrotask(loadAll);}else scheduleRefresh();}
 }
 
 async function testSheet() {
@@ -793,7 +809,7 @@ function renderConfigInfo(extra = '') {
 }
 
 function clearUnloadedPeriod(map,type){
-  $(map[type].rows).innerHTML='<div class="empty">Выберите этот период для загрузки.</div>';
+  setRatingMarkup($(map[type].rows),'<div class="empty">Выберите этот период для загрузки.</div>');
   $(map[type].updated).textContent='Не загружено';$(map[type].total).textContent='';
 }
 

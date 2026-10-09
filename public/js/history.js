@@ -1,6 +1,6 @@
 const availableDates={main:new Set(),waybill:new Set()};
 let availabilitySource='';
-function ensureAvailabilitySources(){const key=JSON.stringify([state.config.sheetUrl,state.config.wholesaleSheetUrl]);if(key!==availabilitySource){availableDates.main.clear();availableDates.waybill.clear();availabilitySource=key;}}
+function ensureAvailabilitySources(){const key=JSON.stringify([state.config.sheetUrl,state.config.wholesaleSheetUrl,state.config.wholesaleNameCol]);if(key!==availabilitySource){availableDates.main.clear();availableDates.waybill.clear();availabilitySource=key;}}
 function noteMainDates(names){ensureAvailabilitySources();for(const name of names)availableDates.main.add(name);}
 function noteWaybillDates(rows){ensureAvailabilitySources();for(const row of rows)availableDates.waybill.add(sheetName(row.date));}
 function calendarRangeAvailable(anchor,type){
@@ -12,8 +12,24 @@ function calendarRangeAvailable(anchor,type){
 }
 async function inspectCalendarMonth(year,month){
   ensureAvailabilitySources();
-  const cacheKey=`smenaCalendarV4:${state.config.sheetUrl}:${state.config.wholesaleSheetUrl}:${state.config.wholesaleNameCol}:${year}:${month}:${activePeriodType()}`;
+  const cacheKey=`smenaCalendarV5:${state.config.sheetUrl}:${state.config.wholesaleSheetUrl}:${state.config.wholesaleNameCol}:${year}:${month}:${activePeriodType()}`;
   try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(c&&Date.now()-c.time<(c.uncertain?60000:3600000)){noteMainDates(c.main);for(const name of c.waybill)availableDates.waybill.add(name);return c;}}catch{}
+  if(typeof fetchCalendarMonth==='function')try{
+    const result=await fetchCalendarMonth(year,month,activePeriodType());
+    if(!Array.isArray(result.main)||!Array.isArray(result.waybill)||!Number.isFinite(result.time))throw new Error('Некорректный ответ календаря');
+    noteMainDates(result.main);for(const name of result.waybill)availableDates.waybill.add(name);
+    try{localStorage.setItem(cacheKey,JSON.stringify(result));}catch{}
+    return result;
+  }catch(error){
+    if(error.status!==404){
+      const start=new Date(year,month,1),end=new Date(year,month+1,0);
+      if(activePeriodType()==='week'){start.setDate(start.getDate()-(start.getDay()+6)%7);end.setDate(end.getDate()+6-(end.getDay()+6)%7);}
+      const known=(names,last)=>[...names].filter(name=>{const date=parseDateMarker(name);return date&&date>=start&&date<=last;});
+      const today=moscowDate(),result={main:known(availableDates.main,end<today?end:today),waybill:known(availableDates.waybill,new Date(year,month+1,7)),time:Date.now(),uncertain:true};
+      try{localStorage.setItem(cacheKey,JSON.stringify(result));}catch{}
+      return result;
+    }
+  }
   const result={main:[],waybill:[],time:Date.now(),uncertain:false};
   const tasks=[];let blockedMain=false,blockedWaybill=false;
   const first=new Date(year,month,1),last=new Date(year,month+1,0),today=moscowDate();
@@ -21,17 +37,17 @@ async function inspectCalendarMonth(year,month){
   if(activePeriodType()==='week'){scanStart.setDate(first.getDate()-(first.getDay()+6)%7);scanEnd.setDate(last.getDate()+6-(last.getDay()+6)%7);}
   if(state.config.sheetUrl)for(const d of dates(scanStart,scanEnd)){if(d>today||!isWorkday(d))continue;const name=sheetName(d);tasks.push(async()=>{
     if(blockedMain)return;
-    try{const rows=parseCsv(await fetchCsv(state.config.sheetUrl,name,'select A where A is not null limit 1'));if(rows.length>1)result.main.push(name);}catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedMain=true;}
+    try{const rows=parseCsv(await fetchCsv(state.config.sheetUrl,name,'select A where A is not null limit 1',{year:d.getFullYear()}));if(rows.length>1)result.main.push(name);}catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedMain=true;}
   });}
   if(state.config.wholesaleSheetUrl){
-    const names=[...new Set([`Путевой лист ${MONTH_NAMES[month]}`,`Путевой лист ${MONTH_NAMES[(month+1)%12]}`,`Путевой лист ${MONTH_NAMES[scanStart.getMonth()]}`])];
+    const months=[first,new Date(year,month+1,1),new Date(scanStart.getFullYear(),scanStart.getMonth(),1)],seen=new Set();
     const index=Number(state.config.wholesaleNameCol)||0;let col='';for(let n=index+1;n;n=Math.floor((n-1)/26))col=String.fromCharCode(65+(n-1)%26)+col;
-    for(const name of names)tasks.push(async()=>{
+    for(const date of months){const name=`Путевой лист ${MONTH_NAMES[date.getMonth()]}`,sourceYear=date.getFullYear(),key=sourceYear+':'+name;if(seen.has(key))continue;seen.add(key);tasks.push(async()=>{
       if(blockedWaybill)return;
-      try{const csv=await fetchCsv(state.config.wholesaleSheetUrl,name,`select ${col} where ${col} matches '[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}'`);
+      try{const csv=await fetchCsv(state.config.wholesaleSheetUrl,name,`select ${col} where ${col} matches '[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}'`,{year:sourceYear});
         for(const row of parseCsv(csv)){const d=parseDateMarker(row[0]);if(d&&d>=scanStart&&d<=new Date(year,month+1,7))result.waybill.push(sheetName(d));}
       }catch(error){result.uncertain=true;if(![400,404].includes(error.status))blockedWaybill=true;}
-    });
+    });}
   }
   let cursor=0;await Promise.all(Array.from({length:4},async()=>{while(cursor<tasks.length){const task=tasks[cursor++];await task();}}));
   noteMainDates(result.main);for(const name of result.waybill)availableDates.waybill.add(name);

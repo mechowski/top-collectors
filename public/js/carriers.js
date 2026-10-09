@@ -1,6 +1,8 @@
 const CARRIERS = [{id:'yandex',name:'Яндекс',hour:16,value:'яндекс'},{id:'integral',name:'integral',hour:18,value:'integral'},{id:'cdek',name:'СДЭК',value:'сдек'},{id:'pickup',name:'Самовывоз',value:'самовывоз'}];
 const wholesaleProgressState={date:null,stats:null,error:'Подключите путевой лист.'};
 const carrierState = {date:null,stats:null,error:'Подключите таблицу сборки ИМ.',source:''};
+const carrierRenderSignatures=new WeakMap(),wholesaleRenderSignatures=new WeakMap(),carrierClockSignatures=new WeakMap();
+let carrierClockTimer=null,carrierRenderedDay=null;
 function carrierToday(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
   return `${parts.day}.${parts.month}.${parts.year}`;
@@ -49,13 +51,22 @@ function carrierCountdown(carrier, now=new Date()){
   return {late:diff<=0,text:diff>0?`До контрольного времени ${display}`:`После контрольного времени ${display}`};
 }
 function renderCarriers(){
+  if(typeof document==='undefined'||!document.getElementById)return;
   const root=document.getElementById('carrierCards');
   if(!root)return;
-  const fresh=carrierState.date===carrierToday();
+  const today=carrierToday(),fresh=carrierState.date===today;
+  carrierRenderedDay=today;
   const stats=fresh?carrierState.stats:null;
-  document.getElementById('carrierDate').textContent=`${carrierToday()} · Москва`;
+  const admin=typeof isAdmin==='function'&&isAdmin();
+  const arrivals=stats?stats.map(c=>c.hour?carrierArrival(c)?.getTime()??null:null):[];
+  const visibleStats=stats?stats.map(c=>[c.id,c.name,c.hour??null,c.total,c.assembled,c.percent]):null;
+  const signature=JSON.stringify([today,carrierState.date,carrierState.source,carrierState.error,visibleStats,admin,arrivals]);
+  const date=document.getElementById('carrierDate'),label=`${today} · Москва`;
+  if(date&&date.textContent!==label)date.textContent=label;
+  if(carrierRenderSignatures.get(root)===signature){if(typeof renderWholesaleProgress==='function')renderWholesaleProgress();updateCarrierClocks();return;}
+  carrierRenderSignatures.set(root,signature);
   root.innerHTML=stats?stats.map(c=>`<article class="carrier-card ${c.total&&c.percent===100?'is-complete':''}"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p>${c.hour?`<div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small>`:''}</article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
-  if (stats && typeof isAdmin === 'function' && isAdmin()) {
+  if (stats && admin) {
     root.querySelectorAll('.carrier-card').forEach((card,index)=>{
       const c=stats[index];if(!c.hour)return;const arrived=carrierArrival(c),button=document.createElement('button');
       button.type='button';button.className='secondary carrier-arrival';button.textContent=arrived?'Отменить отметку':'Машина приехала';button.disabled=!c.total&&!arrived;
@@ -71,13 +82,33 @@ function renderCarriers(){
   if(typeof renderWholesaleProgress==='function')renderWholesaleProgress();
   updateCarrierClocks();
 }
+function carrierClocksVisible(){
+  if(typeof document==='undefined'||document.hidden||document.visibilityState==='hidden')return false;
+  const route=typeof location==='undefined'?'':location.hash;
+  return route!=='#home'&&route!=='#drips';
+}
 function updateCarrierClocks(){
-  if(carrierState.date&&carrierState.date!==carrierToday()&&carrierState.stats){carrierState.stats=null;renderCarriers();return;}
-  document.querySelectorAll('[data-carrier-clock]').forEach(el=>{
-    const c=CARRIERS.find(c=>c.id===el.dataset.carrierClock),arrived=carrierArrival(c),clock=carrierCountdown(c);
-    el.textContent=arrived?`Приехала в ${arrived.toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})}`:clock.text;
+  if(!carrierClocksVisible()||!document.getElementById)return;
+  const today=carrierToday();
+  if(carrierState.date&&carrierState.date!==today&&carrierState.stats){carrierState.stats=null;renderCarriers();return;}
+  if(carrierRenderedDay!==today){renderCarriers();return;}
+  const root=document.getElementById('carrierCards');if(!root?.querySelectorAll)return;
+  const now=new Date();
+  root.querySelectorAll('[data-carrier-clock]').forEach(el=>{
+    const c=CARRIERS.find(c=>c.id===el.dataset.carrierClock);if(!c)return;
+    const arrived=carrierArrival(c),clock=arrived?null:carrierCountdown(c,now);
+    const text=arrived?`Приехала в ${arrived.toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})}`:clock.text;
+    const signature=JSON.stringify([text,Boolean(arrived),!arrived&&clock.late]);
+    if(carrierClockSignatures.get(el)===signature)return;
+    carrierClockSignatures.set(el,signature);el.textContent=text;
     el.classList.toggle('arrived',Boolean(arrived));el.classList.toggle('overdue',!arrived&&clock.late);
   });
+}
+function stopCarrierClocks(){if(carrierClockTimer!==null){clearInterval(carrierClockTimer);carrierClockTimer=null;}}
+function syncCarrierClocks(){
+  if(!carrierClocksVisible()||typeof setInterval!=='function'){stopCarrierClocks();return;}
+  renderCarriers();
+  if(carrierClockTimer===null)carrierClockTimer=setInterval(updateCarrierClocks,1000);
 }
 document.addEventListener('DOMContentLoaded',()=>{
   const block=document.createElement('section');block.className='carrier-section';block.setAttribute('aria-label','Готовность заказов по ТК');
@@ -85,7 +116,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('dashboardTools').prepend(block);
   const mobile=window.matchMedia?.('(max-width:1100px)');
   if(mobile){const disclosure=block.querySelector('details');const adapt=()=>{disclosure.open=!mobile.matches;};adapt();mobile.addEventListener('change',adapt);window.addEventListener('pagehide',()=>mobile.removeEventListener('change',adapt),{once:true});}
-  renderCarriers();setInterval(updateCarrierClocks,1000);
+  renderCarriers();syncCarrierClocks();
+  document.addEventListener('visibilitychange',syncCarrierClocks);
+  window.addEventListener('hashchange',syncCarrierClocks);
+  window.addEventListener('pagehide',stopCarrierClocks);
+  window.addEventListener('pageshow',syncCarrierClocks);
   new MutationObserver(()=>{if(document.getElementById('settingsView').classList.contains('active'))renderCarriers();}).observe(document.getElementById('settingsView'),{attributes:true,attributeFilter:['class']});
   window.addEventListener('storage',()=>renderCarriers());
 });
@@ -121,7 +156,11 @@ function updateWholesaleProgress(parts,target){
   }catch(error){wholesaleProgressState.error=error.message;}renderWholesaleProgress();
 }
 function renderWholesaleProgress(){
+  if(typeof document==='undefined'||!document.getElementById)return;
   const root=document.getElementById('wholesaleProgress');if(!root)return;
-  const s=wholesaleProgressState.date===carrierToday()?wholesaleProgressState.stats:null;
+  const today=carrierToday(),s=wholesaleProgressState.date===today?wholesaleProgressState.stats:null;
+  const signature=JSON.stringify([today,wholesaleProgressState.date,wholesaleProgressState.source,s?[s.total,s.assembled,s.percent,s.target]:null,wholesaleProgressState.error]);
+  if(wholesaleRenderSignatures.get(root)===signature)return;
+  wholesaleRenderSignatures.set(root,signature);
   root.innerHTML='<article class="carrier-card wholesale-progress-card"><div class="carrier-title"><h3>Оптовые заказы</h3><strong>'+(s&&s.total?s.percent+'%':'—')+'</strong></div>'+(s?`<div class="carrier-track" role="progressbar" aria-label="Сборка оптовых заказов" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.percent}"><span style="width:${s.percent}%"></span></div><p>${s.total?`Собрано ${s.assembled} из ${s.total} заказов`:'Сегодня нет заказов'}</p><small>Рабочий период: ${s.target}</small>`:`<p>${esc(wholesaleProgressState.error)}</p>` )+'</article>';
 }

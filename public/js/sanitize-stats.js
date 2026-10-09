@@ -149,7 +149,7 @@
     }
   }
 
-  document.addEventListener('dashboard-updated',()=>{if(!state.busy)clean();});
+  document.addEventListener('dashboard-updated',event=>{if(!state.busy&&event?.dataChanged!==false)clean();});
   setupAdminIntegration();
   applyVisibility();
   clean();
