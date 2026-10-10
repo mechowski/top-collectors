@@ -9,6 +9,13 @@
       "LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
     }
   },
+  "uiDesign": {
+    "repository": "https://github.com/wshobson/agents.git",
+    "commit": "46891e7e60da0e52baf1050b7b6391b64e84c6d9",
+    "path": "plugins/ui-design",
+    "marketplace": "top-collectors-ui-design",
+    "version": "1.0.5"
+  },
   "plugins": {
     "repository": "https://github.com/openai/plugins.git",
     "commit": "0722921d5542fc593105c27bd52630babd8b8c2a",

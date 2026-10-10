@@ -6,3 +6,4 @@ backups/
 
 .DS_Store
 .agents/plugin-cache/
+.agents/ui-design-cache/
