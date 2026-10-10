@@ -325,3 +325,90 @@ input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outl
   *, *::before, *::after { scroll-behavior: auto !important; }
   .module-card { transition: none; }
 }
+
+/* Collectors: readable results and controls within the existing dashboard. */
+#collectorsView .results-heading .section-title {
+  font-size: 21px;
+  line-height: 1.3;
+  letter-spacing: -.6px;
+}
+#collectorsView .results-heading .sync-status { font-size: 12px; }
+#collectorsView .overall-stats .overall-period-title,
+#collectorsView .overall-label { font-size: 12px; }
+#collectorsView .overall-stats .overall-period-title::after { content: none; }
+#collectorsView .overall-stats .is-selected .overall-period-title::after { content: '✓'; }
+#collectorsView .overall-number { line-height: 1.25; }
+#collectorsView .category-tabs button { font-size: 13px; }
+#collectorsView .monthly-method { font-size: 12px; max-width: 75ch; }
+#collectorsView .people-overall-stats .overall-period-title { font-size: 13px; }
+#collectorsView .people-overall-stats .people-overall-head,
+#collectorsView .boards .table-head,
+#collectorsView .boards .wholesale-table-head { font-size: 12px; }
+#collectorsView .rank { font-size: 12px; }
+#collectorsView .people-overall-points,
+#collectorsView .rank-gap,
+#collectorsView .shift-count { font-size: 13px; }
+#collectorsView .dashboard-tools .carrier-heading h2 { font-size: 15px; }
+#collectorsView .dashboard-tools .carrier-title h3 { font-size: 13px; }
+#collectorsView .dashboard-tools .carrier-card p,
+#collectorsView .dashboard-tools .carrier-timer { font-size: 12px; }
+#collectorsView .dashboard-tools .carrier-card small { font-size: 11px; }
+#collectorsView .empty { font-size: 14px; }
+
+@media (max-width: 760px) {
+  #collectorsView .results-heading .section-title { font-size: 20px; }
+  #collectorsView .results-heading #refreshNow,
+  #collectorsView .settings-menu > summary,
+  #collectorsView .rating-actions button,
+  #collectorsView .category-tabs button,
+  #collectorsView .calendar-picker button,
+  #collectorsView .carrier-arrival { min-height: 44px; }
+  #collectorsView .settings-menu > summary { display: flex; align-items: center; }
+  #collectorsView .employee-search input,
+  #collectorsView .export-controls select { font-size: 16px; min-height: 44px; }
+  #collectorsView .overall-stats .overall-period-title,
+  #collectorsView .overall-label { font-size: 11px; }
+  #collectorsView .people-overall-stats .people-overall-head,
+  #collectorsView .people-overall-stats .people-overall-row {
+    grid-template-columns: 28px 144px 80px 60px 76px 76px;
+    gap: 8px;
+    padding-inline: 12px;
+    min-width: 528px;
+  }
+  #collectorsView .people-overall-stats [data-result-period='month'] .people-overall-head,
+  #collectorsView .people-overall-stats [data-result-period='month'] .people-overall-row {
+    grid-template-columns: 28px 144px 80px 56px 100px 76px 76px;
+    min-width: 632px;
+  }
+  #collectorsView .people-overall-stats .name,
+  #collectorsView .leaderboard .name { white-space: normal; overflow-wrap: anywhere; }
+  #collectorsView .people-overall-stats .overall-period-title { padding-inline: 12px; }
+  #collectorsView .boards[data-panel='main'] .table-head,
+  #collectorsView .boards[data-panel='main'] .row {
+    grid-template-columns: 28px 144px repeat(3, 64px) 76px 76px;
+    gap: 8px;
+    padding-inline: 12px;
+    min-width: 588px;
+  }
+  #collectorsView .boards[data-panel='main'] [data-result-period='month'] .table-head,
+  #collectorsView .boards[data-panel='main'] [data-result-period='month'] .row {
+    grid-template-columns: 28px 144px repeat(3, 64px) 56px 100px 76px 76px;
+    min-width: 760px;
+  }
+  #collectorsView .boards[data-panel='wholesale'] .wholesale-table-head,
+  #collectorsView .boards[data-panel='wholesale'] .wholesale-row,
+  #collectorsView .boards[data-panel='fbs'] .wholesale-table-head,
+  #collectorsView .boards[data-panel='fbs'] .wholesale-row {
+    grid-template-columns: 28px 144px 80px 76px 76px;
+    gap: 8px;
+    padding-inline: 12px;
+    min-width: 460px;
+  }
+  #collectorsView .boards[data-panel='wholesale'] [data-result-period='month'] .wholesale-table-head,
+  #collectorsView .boards[data-panel='wholesale'] [data-result-period='month'] .wholesale-row,
+  #collectorsView .boards[data-panel='fbs'] [data-result-period='month'] .wholesale-table-head,
+  #collectorsView .boards[data-panel='fbs'] [data-result-period='month'] .wholesale-row {
+    grid-template-columns: 28px 144px 80px 56px 100px 76px 76px;
+    min-width: 632px;
+  }
+}
