@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "frontendDesign": {
+    "repository": "https://github.com/anthropics/skills.git",
+    "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+    "path": "skills/frontend-design",
+    "files": {
+      "SKILL.md": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+      "LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    }
+  },
+  "plugins": {
+    "repository": "https://github.com/openai/plugins.git",
+    "commit": "0722921d5542fc593105c27bd52630babd8b8c2a",
+    "marketplace": "top-collectors-ready",
+    "packages": {
+      "build-web-apps": "0.1.2",
+      "product-design": "0.1.52",
+      "codex-security": "0.1.32",
+      "github": "0.1.12"
+    }
+  }
+}
