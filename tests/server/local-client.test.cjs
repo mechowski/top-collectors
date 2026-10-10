@@ -1,10 +1,12 @@
 const {parseHTML}=require('linkedom');const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');const root=require('node:path').resolve(__dirname,'../..')+'/';
+const clock=require('../fixtures/clock.cjs').createClock();
+globalThis.Date=clock.Date;
 const {window}=parseHTML(fs.readFileSync(root+'public/index.html','utf8'));const elements=window.document;const el=id=>elements.getElementById(id);
 Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get(){return [...this.options].find(o=>o.hasAttribute('selected'))?.getAttribute('value')??this.options[0]?.getAttribute('value')??''},set(value){for(const o of this.options)o.toggleAttribute('selected',o.getAttribute('value')===String(value))}});
 const store=()=>{const data=new Map();return{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)}};
-let payload,now=Date.now(),hidden=false,arrivalGate,arrivalFailure=false,arrivalRows=[];
+let payload,hidden=false,arrivalGate,arrivalFailure=false,arrivalRows=[];
 const calls=[],timers=new Map();let nextTimer=0,searchScans=0,tableScans=0;
-class TestDate extends Date {constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
+const TestDate=clock.Date;
 Object.defineProperty(elements,'hidden',{get:()=>hidden,configurable:true});
 const originalQuery=window.Element.prototype.querySelectorAll;
 window.Element.prototype.querySelectorAll=function(selector){if(selector==='.people-overall-row,.row,.wholesale-row')searchScans++;if(selector==='.row'||selector==='.wholesale-row')tableScans++;return originalQuery.call(this,selector);};
@@ -18,7 +20,7 @@ const ctx=vm.createContext({document:elements,window,location:{hash:'#collectors
    if(arrivalGate)await arrivalGate.promise;
    return arrivalFailure?{ok:false,status:502,json:async()=>({error:'arrival offline'})}:{ok:true,json:async()=>arrivalRows};
   }
-  if(path==='/api/sync/status')return {ok:true,json:async()=>({finishedAt:now})};
+  if(path==='/api/sync/status')return {ok:true,json:async()=>({finishedAt:clock.now})};
   if(path.startsWith('/api/dashboard?'))return {ok:true,json:async()=>new URL(path,'http://localhost').searchParams.get('etag')===payload.etag?{unchanged:true,updatedAt:payload.updatedAt}:payload};
   throw Error('Unexpected request '+path);
  }
@@ -49,13 +51,13 @@ run("location.hash='#home'");window.dispatchEvent(new window.Event('hashchange')
 run("location.hash='#drips'");window.dispatchEvent(new window.Event('hashchange'));await run('loadAll()');assert.equal(calls.length,onHome,'collector polling pauses outside its module');
 run("location.hash='#collectors'");window.dispatchEvent(new window.Event('hashchange'));await flush();assert.equal(calls.length,onHome+1);
 
-now+=61000;arrivalGate=Promise.withResolvers();arrivalFailure=true;
+clock.now+=61000;arrivalGate=Promise.withResolvers();arrivalFailure=true;
 payload=structuredClone(payload);payload.etag='changed';payload.dashboard.main.today.data[0].score=2;payload.dashboard.summary.today[0].total=2;payload.dashboard.summary.today[0].main.points=2;
 let deadline;await Promise.race([run('loadAll()'),new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('Dashboard waited for arrival request')),2000);})]).finally(()=>clearTimeout(deadline));await flush();
 assert.equal(run('state.busy'),false);assert.equal(el('rowsToday').querySelector('.score').textContent,'2');assert.equal(el('peopleOverallToday').querySelector('.people-overall-score').textContent,'2');
 arrivalGate.resolve();await flush();assert(run('state.lastError').includes('arrival offline'));assert.equal(el('peopleOverallToday').querySelector('.people-overall-score').textContent,'2');
 const failedCalls=calls.filter(path=>path==='/api/arrivals').length;await run('loadAll()');assert.equal(calls.filter(path=>path==='/api/arrivals').length,failedCalls);assert(run('state.lastError').includes('arrival offline'),'an unchanged dashboard cannot clear arrival warnings');
-now+=61000;arrivalFailure=false;arrivalGate=null;arrivalRows=[{day:run('carrierToday()'),carrier:'yandex',arrived:new TestDate().toISOString()}];await run('loadAll()');await flush();assert.equal(run('state.lastError'),'');assert(el('carrierCards').textContent.includes('Отменить отметку'));
+clock.now+=61000;arrivalFailure=false;arrivalGate=null;arrivalRows=[{day:run('carrierToday()'),carrier:'yandex',arrived:new TestDate().toISOString()}];await run('loadAll()');await flush();assert.equal(run('state.lastError'),'');assert(el('carrierCards').textContent.includes('Отменить отметку'));
 await el('carrierCards').querySelector('.carrier-arrival').onclick();await flush();assert.equal(arrivalRows.length,0);assert(el('carrierCards').textContent.includes('Машина приехала'),'a write immediately refreshes arrival state even inside the cache TTL');
 console.log('PASS: local ratings/detail, 100 unchanged refreshes without row scans or card replacement, cached auxiliary requests, 60-second polling, visibility/routes, independent arrival failure/recovery and immediate writes');
 })().catch(error=>{console.error(error);process.exitCode=1;});

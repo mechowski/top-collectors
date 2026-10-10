@@ -5,7 +5,7 @@
   const employeeRoots={summary:'peopleOverall',main:'rows',wholesale:'wholesaleRows',fbs:'fbsRows'};
   const employeeRows='.people-overall-row,.row,.wholesale-row';
   const normalizeName=value=>String(value||'').trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
-  let employeeNames=new WeakMap(),employeeFilterQueued=false;
+  let employeeNames=new WeakMap(),employeeFilterQueued=false,modalReturnTarget=null;
   function setRoute() {
     const route = location.hash === '#home' ? 'home' : location.hash === '#drips' ? 'drips' : 'collectors';
     $id('homeView').hidden = route !== 'home';
@@ -61,7 +61,11 @@
     if(!panel.hidden)$id('employeeSearch').focus();
     else{$id('employeeSearch').value='';filterEmployees();}
   };
-  [$id('adminOpen'),$id('weightOpen')].forEach(button=>button.addEventListener('click',()=>{$id('settingsMenu').open=false;}));
+  [$id('adminOpen'),$id('weightOpen')].forEach(button=>button.addEventListener('click',()=>{
+    const origin=document.activeElement;
+    modalReturnTarget=origin&&origin!==document.body&&!$id('settingsMenu').contains(origin)?origin:$id('settingsMenu').querySelector('summary');
+    $id('settingsMenu').open=false;
+  },{capture:true}));
   $id('employeeSearch').addEventListener('input',filterEmployees);
   document.addEventListener('dashboard-updated',scheduleEmployeeFilter);
   document.addEventListener('rating-updated',scheduleEmployeeFilter);
@@ -73,19 +77,26 @@
   }
   function connectionStatus() {
     const connected=Boolean(state.config.sheetUrl||state.config.wholesaleSheetUrl);
-    $id('connectBanner').hidden=connected;
-    $id('homeConnection').textContent=connected?'Источники настроены':'Таблицы ещё не подключены';
+    const initializing=state.serverBootstrapStatus&&state.serverBootstrapStatus!=='ready';
+    const serverUnavailable=state.serverBootstrapStatus==='error';
+    $id('connectBanner').hidden=connected||Boolean(initializing);
+    $id('homeConnection').textContent=initializing?(serverUnavailable?'Нет связи с сервером':'Подключение к серверу…'):connected?'Источники настроены':'Таблицы ещё не подключены';
     const status=$id('syncStatus');status.classList.toggle('loading',state.busy);
-    status.textContent=state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Ожидание данных';
+    status.textContent=initializing?(serverUnavailable?'Сервер недоступен · нажмите «Обновить»':'Подключение к серверу…'):state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Ожидание данных';
     $id('refreshNow').disabled=state.busy;
-    if(!connected){document.querySelectorAll('.overall-number').forEach(el=>el.textContent='—');document.querySelectorAll('.people-overall-stats .empty').forEach(el=>el.textContent='Здесь появится рейтинг после подключения таблиц.');}
+    if(!connected){document.querySelectorAll('.overall-number').forEach(el=>el.textContent='—');document.querySelectorAll('.people-overall-stats .empty').forEach(el=>el.textContent=initializing?(serverUnavailable?'Не удалось загрузить данные с сервера. Нажмите «Обновить».':'Подключение к серверу…'):'Здесь появится рейтинг после подключения таблиц.');}
   }
   window.addEventListener('hashchange',setRoute);
   document.querySelectorAll('.period-control button').forEach(el=>el.onclick=()=>setPeriod(el.dataset.period));
   document.querySelectorAll('.category-tabs button').forEach(el=>el.onclick=()=>setCategory(el.dataset.category));
-  document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',`Показать рейтинг: ${periodNames[el.dataset.resultPeriod]}`);el.onclick=()=>setPeriod(el.dataset.resultPeriod);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPeriod(el.dataset.resultPeriod);}};});
+  document.querySelectorAll('.overall-stats [data-result-period]').forEach(el=>{
+    el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',`Показать рейтинг: ${periodNames[el.dataset.resultPeriod]}`);
+    const number=el.querySelector('.overall-number'),label=el.querySelector('.overall-label');
+    number.id=el.id+'Value';label.id=el.id+'Label';el.setAttribute('aria-describedby',number.id+' '+label.id);
+    el.onclick=()=>setPeriod(el.dataset.resultPeriod);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPeriod(el.dataset.resultPeriod);}};
+  });
   $id('connectTable').onclick=()=> $id('adminOpen').click();
-  $id('refreshNow').onclick=async()=>{if(!state.config.sheetUrl&&!state.config.wholesaleSheetUrl){$id('adminOpen').click();return;}await loadAll();toast(state.lastError?'Часть данных недоступна. Проверьте подключение.':'Рейтинги обновлены');};
+  $id('refreshNow').onclick=async()=>{if((!state.serverBootstrapStatus||state.serverBootstrapStatus==='ready')&&!state.config.sheetUrl&&!state.config.wholesaleSheetUrl){$id('adminOpen').click();return;}await loadAll();toast(state.lastError?'Часть данных недоступна. Проверьте подключение.':'Рейтинги обновлены');};
   document.addEventListener('dashboard-updated',connectionStatus);
   document.addEventListener('visibility-updated',()=>setCategory(document.body.dataset.category));
   document.addEventListener('config-saved',()=>{connectionStatus();setCategory(document.body.dataset.category);toast('Настройки сохранены');});
@@ -96,8 +107,8 @@
     const modals=[...document.querySelectorAll('.modal.open,.people-detail-modal.open')];
     const modal=modals.at(-1)||null;
     document.body.style.overflow=modal?'hidden':'';
-    if(modal&&modal!==activeModal){if(!activeModal)previousFocus=document.activeElement;activeModal=modal;modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'Настройки');modal.querySelectorAll('.close,.people-detail-close').forEach(el=>el.setAttribute('aria-label','Закрыть'));modal.querySelector('input:not([readonly]),button,select')?.focus();}
-    else if(!modal&&activeModal){activeModal=null;previousFocus?.focus();}
+    if(modal&&modal!==activeModal){if(!activeModal)previousFocus=modalReturnTarget||document.activeElement;modalReturnTarget=null;activeModal=modal;modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'Настройки');modal.querySelectorAll('.close,.people-detail-close').forEach(el=>el.setAttribute('aria-label','Закрыть'));modal.querySelector('input:not([readonly]),button,select')?.focus();}
+    else if(!modal&&activeModal){activeModal=null;const target=previousFocus?.isConnected&&!previousFocus.closest('[hidden]')?previousFocus:$id('settingsMenu').querySelector('summary');target?.focus();previousFocus=null;}
   });
   document.querySelectorAll('.modal,.people-detail-modal').forEach(modal=>{modalObserver.observe(modal,{attributes:true,attributeFilter:['class']});modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open');});});
   document.addEventListener('keydown',e=>{

@@ -1,3 +1,4 @@
+import {trustedProxyMatcher} from './http-security.mjs';
 const MIB=1024*1024;
 
 function integer(env,name,fallback,min,max) {
@@ -21,5 +22,18 @@ export function loadResourceConfig(env=process.env) {
   exportCacheBytes:integer(env,'EXPORT_CACHE_MIB',64,0,1024)*MIB,
   exportCacheTtlMs:integer(env,'EXPORT_CACHE_TTL_SECONDS',86400,1,604800)*1000,
   exportCacheEntries:integer(env,'EXPORT_CACHE_ENTRIES',64,1,4096)
+ });
+}
+
+export function loadHttpSecurityConfig(env=process.env) {
+ const trustedProxyCidrs=Object.freeze(String(env.TRUSTED_PROXY_CIDRS||'').split(',').map(value=>value.trim()).filter(Boolean));
+ trustedProxyMatcher(trustedProxyCidrs);
+ return Object.freeze({
+  trustedProxyCidrs,
+  readRequestsPerMinute:integer(env,'API_READ_REQUESTS_PER_MINUTE',120,1,10000),
+  readGlobalRequestsPerMinute:integer(env,'API_READ_GLOBAL_REQUESTS_PER_MINUTE',600,1,100000),
+  loginRequestsPerMinute:integer(env,'LOGIN_REQUESTS_PER_MINUTE',60,1,10000),
+  loginConcurrency:integer(env,'LOGIN_CONCURRENT_REQUESTS',2,1,16),
+  limiterMaxClients:integer(env,'RATE_LIMIT_MAX_CLIENTS',4096,16,65536)
  });
 }

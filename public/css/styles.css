@@ -70,7 +70,7 @@ button:active:not(:disabled){transform:none;box-shadow:inset 0 1px 4px #08142c14
 @keyframes dialog-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @keyframes panel-appear{from{opacity:0}to{opacity:1}}
 .modal.open .modal-card,.people-detail-modal.open .people-detail-card{animation:dialog-appear 320ms var(--motion-ease) both}
-.calendar-popover:not([hidden]),#reportPanel:not([hidden]){animation:panel-appear 240ms ease-out both}
+.calendar-popover:not([hidden]){animation:panel-appear 240ms ease-out both}
 .carrier-track>span{transition:width 400ms var(--motion-ease)}
 @media(prefers-reduced-motion:reduce){button,.nav-link,.field input,.field select,.people-overall-row,.row,.wholesale-row,.overall-card,.carrier-track>span{transition:none!important}.modal.open .modal-card,.people-detail-modal.open .people-detail-card,.calendar-popover,#reportPanel{animation:none!important}}
 

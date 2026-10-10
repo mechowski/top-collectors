@@ -1,0 +1,18 @@
+# Enable only after provisioning the role on the existing database. The owner
+# credential stays in the one-off setup service, outside the running app.
+services:
+  app:
+    environment:
+      DATABASE_URL: postgresql://${APP_DB_USER:-smena_app}:${APP_DB_PASSWORD:?Provision the restricted app role first}@db:5432/smena
+      DB_MIGRATIONS_MODE: verify
+  db-provision:
+    profiles: [maintenance]
+    build: .
+    environment:
+      DATABASE_URL: postgresql://smena:${DB_PASSWORD:?Run setup first}@db:5432/smena
+      APP_DB_USER: ${APP_DB_USER:-smena_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set a distinct password for the app role}
+    command: [node, scripts/provision-db-role.mjs]
+    depends_on:
+      db:
+        condition: service_healthy

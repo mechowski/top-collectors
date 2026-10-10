@@ -1,8 +1,30 @@
 // Loaded only by the local server. Hosted static version keeps its existing behaviour.
 let serverAdmin=false;
+state.serverBootstrapStatus='loading';
+let bootstrapJob=null,bootstrapError='';
 const localStaleSheets=new Set();
 async function localApi(path,options={}){const response=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});const data=await response.json();if(!response.ok){const error=new Error(data.error||'Ошибка сервера');error.status=response.status;throw error;}return data;}
-function applyServerConfig(config){state.config={...DEFAULT_CONFIG,...config,refreshSec:Math.max(60,Number(config?.refreshSec)||60)};}
+$('refreshSec').innerHTML='<option value="60">60 секунд</option><option value="120">2 минуты</option><option value="300">5 минут</option>';
+$('adminLoginHint').textContent='Введите пароль администратора, заданный при настройке сервера.';
+$('settingsStorageHint').textContent='Обновление не чаще раза в минуту · Настройки сохраняются на сервере';
+function applyServerConfig(config){
+ state.config={...DEFAULT_CONFIG,...config,refreshSec:Math.max(60,Number(config?.refreshSec)||60)};
+ const refresh=$('refreshSec'),value=String(state.config.refreshSec);
+ if(![...refresh.options].some(option=>option.value===value)){const option=document.createElement('option');option.value=value;option.textContent=value+' секунд';refresh.append(option);}
+}
+function bootstrapServer(){
+ if(state.serverBootstrapStatus==='ready')return Promise.resolve();
+ if(bootstrapJob)return bootstrapJob;
+ state.serverBootstrapStatus='loading';
+ bootstrapJob=localApi('/api/bootstrap').then(data=>{
+  serverAdmin=data.admin;applyServerConfig(data.config);Object.assign(weightState,{multipliers:{},columnIndex:-1,columnHeader:'',...data.weights});syncConfigInputs();updateWeightButtonVisibility();
+  state.serverBootstrapStatus='ready';bootstrapError='';
+ }).catch(error=>{
+  state.serverBootstrapStatus='error';bootstrapError='Не удалось подключиться к серверу: '+error.message+'. Нажмите «Обновить», чтобы повторить.';
+  renderConfigInfo(bootstrapError);throw error;
+ }).finally(()=>{bootstrapJob=null;});
+ return bootstrapJob;
+}
 refreshIntervalMs=()=>Math.max(60,Number(state.config.refreshSec)||60)*1000;
 const fetchCalendarMonth=(year,month,type)=>localApi('/api/calendar?'+new URLSearchParams({year,month,type}));
 isAdmin=()=>serverAdmin;
@@ -15,10 +37,27 @@ login=async()=>{try{await localApi('/api/login',{method:'POST',body:JSON.stringi
 logout=async()=>{try{await localApi('/api/logout',{method:'POST'});serverAdmin=false;closeAdmin();closeWeight();updateWeightButtonVisibility();renderCarriers();}catch(error){alert(error.message);}};
 $('loginBtn').onclick=login;$('logoutBtn').onclick=logout;
 const browserSaveConfig=saveConfig;
-saveConfig=async()=>{try{const config={...state.config,sheetUrl:$('sheetUrl').value.trim(),wholesaleSheetUrl:$('wholesaleSheetUrl').value.trim(),nameCol:$('nameCol').value,statusCol:$('statusCol').value,grindCol:$('grindCol').value,refreshSec:Math.max(60,Number($('refreshSec').value)||60),wholesaleNameCol:$('wholesaleNameCol').value,wholesaleQtyCol:$('wholesaleQtyCol').value,columnHeaders:[...state.headers],wholesaleColumnHeaders:[...state.wholesaleHeaders],fbsTypeCol:3};if(!config.wholesaleSheetUrl)config.wholesaleSheetUrl=config.sheetUrl;await localApi('/api/settings',{method:'PUT',body:JSON.stringify({config})});$('refreshSec').value=String(config.refreshSec);browserSaveConfig();}catch(error){renderConfigInfo(error.message);}};
+saveConfig=async()=>{
+ try{
+  const fbsColumn=$('fbsTypeCol')?.value;
+  const config={
+   ...state.config,sheetUrl:$('sheetUrl').value.trim(),wholesaleSheetUrl:$('wholesaleSheetUrl').value.trim(),
+   nameCol:$('nameCol').value,statusCol:$('statusCol').value,grindCol:$('grindCol').value,
+   refreshSec:Math.max(60,Number($('refreshSec').value)||60),
+   wholesaleNameCol:$('wholesaleNameCol').value,wholesaleQtyCol:$('wholesaleQtyCol').value,
+   columnHeaders:[...state.headers],wholesaleColumnHeaders:[...state.wholesaleHeaders],
+   fbsTypeCol:Number(fbsColumn==null||fbsColumn===''?state.config.fbsTypeCol??3:fbsColumn),
+   showMain:$('showMain')?.checked!==false,showWholesale:$('showWholesale')?.checked!==false,showFbs:$('showFbs')?.checked!==false
+  };
+  if(!config.wholesaleSheetUrl)config.wholesaleSheetUrl=config.sheetUrl;
+  await localApi('/api/settings',{method:'PUT',body:JSON.stringify({config})});
+  $('refreshSec').value=String(config.refreshSec);browserSaveConfig();applyServerConfig(config);
+  document.dispatchEvent(new Event('config-saved'));
+ }catch(error){renderConfigInfo(error.message);}
+};
 $('saveBtn').onclick=saveConfig;
 const browserRenderConfigInfo=renderConfigInfo;
-renderConfigInfo=(extra='')=>{browserRenderConfigInfo(extra);if(!extra)$('configInfo').innerHTML=$('configInfo').innerHTML.replace('Настройки сохраняются в этом браузере.','Настройки сохраняются на локальном сервере.');};
+renderConfigInfo=(extra='')=>{browserRenderConfigInfo(extra);if(!extra)$('configInfo').innerHTML=$('configInfo').innerHTML.replace('Настройки сохраняются в этом браузере.','Настройки сохраняются на сервере.');};
 let weightSave=Promise.resolve();
 function persistServerWeights(){const weights={multipliers:{...weightState.multipliers},columnIndex:weightState.columnIndex,columnHeader:weightState.columnHeader};weightSave=weightSave.catch(()=>{}).then(()=>localApi('/api/settings',{method:'PUT',body:JSON.stringify({weights})})).catch(error=>{alert('Веса не сохранены на сервере: '+error.message);});}
 const browserSaveWeights=saveWeightSettings,browserSaveColumn=saveWeightColumn;
@@ -28,8 +67,8 @@ let sharedArrivals=[];
 let sharedArrivalCacheKey='',arrivalNextRead=0,arrivalJob=null,arrivalGeneration=0,dashboardError='',arrivalError='';
 function currentArrivalKey(){return JSON.stringify([state.config.sheetUrl||'',carrierToday()]);}
 function renderLocalError(){
- state.lastError=[dashboardError,arrivalError].filter(Boolean).join(' ');
- const root=$('error'),markup=state.lastError?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
+ state.lastError=[bootstrapError,dashboardError,arrivalError].filter(Boolean).join(' ');
+ const root=$('error'),markup=bootstrapError?'<p>'+esc(bootstrapError)+'</p>':state.lastError?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
  root.style.display=state.lastError?'block':'none';if(root.innerHTML!==markup)root.innerHTML=markup;
 }
 function refreshSharedArrivals(force=false){
@@ -60,6 +99,7 @@ loadAll=async()=>{
  const previousError=state.lastError;let dataChanged=false;
  notifyDashboardUpdated(false);
  try{
+  await bootstrapServer();
   await weightSave;
   refreshSharedArrivals().catch(()=>{});
   const data=await localApi('/api/dashboard?'+new URLSearchParams({...selection,etag:state.dashboard&&key===dashboardSelection?dashboardTag:''}));
@@ -80,7 +120,7 @@ loadAll=async()=>{
   }
   renderCarriers();
   renderLocalError();
- }catch(error){dashboardError='Обновить не удалось: '+error.message;renderLocalError();}
+ }catch(error){if(state.serverBootstrapStatus==='ready')dashboardError='Обновить не удалось: '+error.message;renderLocalError();}
  finally{state.busy=false;state.requestType=null;notifyDashboardUpdated(dataChanged||state.lastError!==previousError);if(state.reloadRequested){state.reloadRequested=false;queueMicrotask(loadAll);}else scheduleRefresh();}
 };
 let serverStatusAt=0,serverStatusJob;
@@ -90,9 +130,9 @@ function refreshServerStatus(force=false){
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const button=$('downloadStats');button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{const params=new URLSearchParams({live:String(selectedPeriod.live),anchor:sheetName(selectedPeriod.anchor),type:activePeriodType(),scope:$('exportScope').value,category:document.body.dataset.category});const response=await fetch('/api/export?'+params);if(!response.ok)throw new Error((await response.json()).error);const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Статистика_'+sheetName(selectedPeriod.anchor)+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('exportNotice').hidden=false;$('exportNotice').textContent=error.message;}finally{button.disabled=false;}};
- const section=document.createElement('section');section.className='admin-section';section.innerHTML='<h3>Локальный сервер</h3><p id="serverSyncStatus" class="hint"></p><button type="button" class="secondary" id="serverResync">Перечитать выбранный период</button><p class="hint">Повторно читает Google Таблицы и пересчитывает архив с текущими весами.</p>';$('settingsView').append(section);
+ const section=document.createElement('section');section.className='admin-section';section.innerHTML='<h3>Сервер</h3><p id="serverSyncStatus" class="hint"></p><button type="button" class="secondary" id="serverResync">Перечитать выбранный период</button><p class="hint">Обновляет данные выбранного периода. Итоги закрытых месяцев и их веса остаются зафиксированы.</p>';$('settingsView').append(section);
  $('serverResync').onclick=async()=>{const button=$('serverResync');button.disabled=true;try{await localApi('/api/sync',{method:'POST',body:JSON.stringify({live:selectedPeriod.live,anchor:sheetName(selectedPeriod.anchor),type:activePeriodType()})});dashboardTag='';await loadAll();await refreshServerStatus(true);$('serverSyncStatus').textContent='Период обновлён.';}catch(error){$('serverSyncStatus').textContent=error.message;}finally{button.disabled=false;}};
  $('adminOpen').addEventListener('click',()=>{refreshServerStatus();});
  document.addEventListener('dashboard-updated',()=>{if(!state.busy&&$('adminModal').classList.contains('open'))refreshServerStatus();});
 });
-(async()=>{try{const data=await localApi('/api/bootstrap');serverAdmin=data.admin;applyServerConfig(data.config);Object.assign(weightState,{multipliers:{},columnIndex:-1,columnHeader:'',...data.weights});syncConfigInputs();updateWeightButtonVisibility();startTimer();await loadAll();}catch(error){renderConfigInfo('Локальный сервер: '+error.message);}})();
+(async()=>{try{await bootstrapServer();renderLocalError();notifyDashboardUpdated(true);startTimer();if(!state.busy)await loadAll();}catch{renderLocalError();notifyDashboardUpdated(true);startTimer();}})();

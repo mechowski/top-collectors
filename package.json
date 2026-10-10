@@ -5,6 +5,10 @@
     "start": "node server/main.mjs",
     "setup": "node scripts/setup.mjs",
     "test": "node scripts/run-tests.mjs",
+    "test:browser": "python3 tests/browser/regression.py",
+    "db:migrate": "node scripts/migrate-db.mjs",
+    "db:provision-role": "node scripts/provision-db-role.mjs",
+    "db:status": "node scripts/db-status.mjs",
     "backup": "node scripts/backup.mjs",
     "build": "node scripts/build.mjs",
     "benchmark": "node scripts/benchmark-server.mjs"

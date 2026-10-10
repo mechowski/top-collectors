@@ -1,18 +1,19 @@
-import {Pool} from 'pg';
 import {createApp} from './app.mjs';
 import {initializeDatabase} from './database.mjs';
+import {createDatabasePool,loadDatabaseConfig} from './database-pool.mjs';
 import {Snapshots} from './repositories/snapshots.mjs';
 import {GoogleSheets,sheetId} from './sources/google-sheets.mjs';
 import {DashboardService} from './services/service.mjs';
 import {EnginePool} from './services/engine-pool.mjs';
 import {ExportCache} from './services/export-cache.mjs';
-import {loadResourceConfig} from './config.mjs';
+import {loadResourceConfig,loadHttpSecurityConfig} from './config.mjs';
 
 const origin=process.env.APP_ORIGIN||'http://localhost:3000';
 const adminHash=process.env.ADMIN_HASH;
 if(!adminHash||!process.env.DATABASE_URL)throw new Error('Не заданы DATABASE_URL и ADMIN_HASH. Запустите через Docker Compose.');
 const resources=loadResourceConfig();
-const db=new Pool({connectionString:process.env.DATABASE_URL,max:resources.pgPoolMax});
+const databaseConfig=loadDatabaseConfig();
+const db=createDatabasePool({connectionString:process.env.DATABASE_URL,max:resources.pgPoolMax,config:databaseConfig});
 await initializeDatabase(db);
 const settings=async()=>(await db.query('SELECT value FROM settings WHERE id=1')).rows[0].value;
 const sheets=new GoogleSheets(new Snapshots(db));
@@ -22,8 +23,8 @@ const dashboards=new DashboardService(db,settings,(url,sheet,query,year,options)
 const exports=new ExportCache(db,engine.workbook,{bytes:resources.exportCacheBytes,ttlMs:resources.exportCacheTtlMs,maxEntries:resources.exportCacheEntries});
 await exports.initialize();
 await dashboards.initialize();dashboards.start();
-const diagnostics=()=>({resources,memory:process.memoryUsage(),uptimeSeconds:Math.round(process.uptime()),queue:{waiting:engine.queue.length,active:engine.workers.filter(slot=>slot.job).length,workers:engine.workers.length},exports:exports.stats()});
-const server=createApp({db,dashboards,csv,settings,origin,adminHash,exportWorkbook:(...args)=>exports.get(...args),diagnostics});
+const diagnostics=()=>({resources,database:{...databaseConfig,...db.diagnostics()},memory:process.memoryUsage(),uptimeSeconds:Math.round(process.uptime()),queue:{waiting:engine.queue.length,active:engine.workers.filter(slot=>slot.job).length,workers:engine.workers.length},exports:exports.stats()});
+const server=createApp({db,dashboards,csv,settings,origin,adminHash,exportWorkbook:(...args)=>exports.get(...args),diagnostics,security:loadHttpSecurityConfig()});
 let cleanupPending;
 const cleanup=setInterval(()=>{cleanupPending=exports.cleanup().catch(error=>console.error('Кэш Excel:',error.message));},3600000).unref();
 server.listen(3000,'0.0.0.0',()=>console.log('Смена: '+origin));

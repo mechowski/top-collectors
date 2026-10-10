@@ -1,5 +1,12 @@
 # Merge with compose.yaml from the repository root.
 services:
+  app:
+    environment:
+      TRUSTED_PROXY_CIDRS: ${PORTAL_PROXY_IP:-172.31.250.2}/32
+    networks:
+      default:
+      proxy_app:
+        ipv4_address: ${PORTAL_APP_PROXY_IP:-172.31.250.3}
   proxy:
     image: caddy:2
     restart: unless-stopped
@@ -8,13 +15,19 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN and matching HTTPS APP_ORIGIN in .env}
-      NO_PROXY: app,db,localhost,127.0.0.1
+      PORTAL_APP_PROXY_IP: ${PORTAL_APP_PROXY_IP:-172.31.250.3}
+      NO_PROXY: ${PORTAL_APP_PROXY_IP:-172.31.250.3},app,db,localhost,127.0.0.1
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      default:
+      proxy_app:
+        ipv4_address: ${PORTAL_PROXY_IP:-172.31.250.2}
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     logging:
       driver: json-file
       options:
@@ -23,3 +36,9 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+networks:
+  proxy_app:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PORTAL_PROXY_SUBNET:-172.31.250.0/29}

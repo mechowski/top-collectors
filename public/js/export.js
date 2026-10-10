@@ -43,8 +43,9 @@ function reportOrderColumn(headers) {
 }
 function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=[]) {
   const sections={main:{people:new Map(),ids:new Set(),warnings:[]},wholesale:{people:new Map(),total:0,warnings:[]}};
+  const names=new Map();
   const warn=(keys,message)=>keys.forEach(key=>sections[key]?.warnings.push(message));
-  const add=(key,name,id)=>{const section=sections[key],person=personKey(name);if(!section.people.has(person))section.people.set(person,new Set());section.people.get(person).add(id);section.ids.add(id);};
+  const add=(key,name,id)=>{const section=sections[key],person=personKey(name);if(!names.has(person))names.set(person,name);if(!section.people.has(person))section.people.set(person,new Set());section.people.get(person).add(id);section.ids.add(id);};
   for(const sheet of mainSheets){
     if(!ranges.main.includes(sheet.date)||!sheet.rows.some(row=>row.some(cell=>String(cell??'').trim())))continue;
     try{
@@ -92,20 +93,46 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
   for(const row of parts.length?mergeWaybillRows(parts,'orders'):[]){
     if(!row.assembled)continue;
     const person=personKey(row.employee),section=sections.wholesale;
+    if(!names.has(person))names.set(person,row.employee);
     section.people.set(person,(section.people.get(person)||0)+1);section.total++;
   }
   readWarnings.forEach(warning=>warn(warning.sections,warning.message));
   const main={people:Object.fromEntries([...sections.main.people].map(([person,ids])=>[person,ids.size])),total:sections.main.ids.size,warnings:[...new Set(sections.main.warnings)]};
   const wholesale={people:Object.fromEntries(sections.wholesale.people),total:sections.wholesale.total,warnings:[...new Set(sections.wholesale.warnings)]};
-  const people={...main.people};
-  for(const [person,count] of Object.entries(wholesale.people))people[person]=(people[person]||0)+count;
-  return {main,wholesale,summary:{people,total:main.total+wholesale.total,warnings:[...new Set([...main.warnings,...wholesale.warnings])]}};
+  const people=new Map(Object.entries(main.people));
+  for(const [person,count] of Object.entries(wholesale.people))people.set(person,(people.get(person)||0)+count);
+  return {main,wholesale,summary:{people:Object.fromEntries(people),total:main.total+wholesale.total,warnings:[...new Set([...main.warnings,...wholesale.warnings])]},names:Object.fromEntries(names)};
+}
+function appendOrderOnlyEmployees(sheet,report,key) {
+  const sections=key==='summary'?['main','wholesale']:[key];
+  const candidates=new Set(sections.flatMap(section=>{
+    const stats=report?.[section];
+    return stats&&!stats.warnings.length?Object.keys(stats.people).filter(person=>stats.people[person]>0):[];
+  }));
+  const employees=new Set(sheet.rows.slice(5).filter(row=>row.length>1).map(row=>personKey(row[1])));
+  const missing=[...candidates].filter(person=>!employees.has(person));
+  if(!missing.length)return;
+  // Existing rankings deliberately ignore zero-quantity waybill rows. Include
+  // those collectors only in the file, with every old metric left at zero.
+  sheet.rows=sheet.rows.filter((row,index)=>index<5||row.length>1);
+  const name=person=>report?.names&&Object.hasOwn(report.names,person)?report.names[person]:person;
+  missing.sort((a,b)=>name(a).localeCompare(name(b),'ru'));
+  for(const person of missing){
+    const row=Array(sheet.rows[4].length).fill(0),number=sheet.rows.length+1;
+    row[0]=sheet.rows.length-4;row[1]=name(person);
+    if(sheet.averageColumn!=null){
+      const denominator=key==='main'?'F':'D';
+      row[sheet.averageColumn]={formula:`IF(${denominator}${number}>0,C${number}/${denominator}${number},0)`,value:0};
+    }
+    sheet.rows.push(row);
+  }
 }
 function appendReportOrders(sheets,report) {
   const names={'Общий рейтинг':'summary','ИМ':'main','Опт':'wholesale','ФБС':'fbs'};
   for(const sheet of sheets){
     const key=names[sheet.name];
     if(key==='fbs')continue;
+    appendOrderOnlyEmployees(sheet,report,key);
     const columns=key==='summary'?[
       {key:'main',label:'Собрано ИМ (уникальных заказов)'},
       {key:'wholesale',label:'Собрано ОПТ (строк «Собран»)'},

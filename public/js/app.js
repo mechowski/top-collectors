@@ -29,6 +29,7 @@ const PERIOD_TYPES = ['today', 'week', 'month'];
 const ratingMarkup = new WeakMap();
 function setRatingMarkup(element,markup){if(ratingMarkup.get(element)!==markup){element.innerHTML=markup;ratingMarkup.set(element,markup);}}
 function notifyDashboardUpdated(dataChanged){const event=new Event('dashboard-updated');event.dataChanged=dataChanged;document.dispatchEvent(event);}
+function rankTableGapCells(items,index,metric){return rankGapCells(items,index,metric).replaceAll('<div class="rank-gap"','<div role="cell" class="rank-gap"').replace(/ aria-label="[^"]*"/g,'');}
 
 const periods = {
   today: { rows: 'rowsToday', updated: 'updatedToday', total: 'totalToday', dot: 'dotToday', text: 'periodToday' },
@@ -330,10 +331,10 @@ function renderQuantityPeriod(type, data, sectionMap, loadedText) {
 
   const markup = items.length
     ? items.map((item, index) => `
-      <div class="wholesale-row ${index === 0 ? 'top1' : ''}">
-        <div class="rank">${medal(index)}${index + 1}</div>
-        <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="qty">${formatQty(item.qty)}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}${rankGapCells(items,index,row=>type==='month'?row.average:row.qty)}
+      <div class="wholesale-row ${index === 0 ? 'top1' : ''}" role="row">
+        <div class="rank" role="cell">${medal(index)}${index + 1}</div>
+        <div class="name" role="cell" title="${esc(item.name)}">${esc(item.name)}</div>
+        <div class="qty" role="cell">${formatQty(item.qty)}</div>${type==='month'?`<div class="shift-count" role="cell">${item.shifts??'—'}</div><div class="shift-average" role="cell">${formatAverage(item.average)}</div>`:''}${rankTableGapCells(items,index,row=>type==='month'?row.average:row.qty)}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
@@ -364,12 +365,12 @@ function renderMain(type, data, loaded) {
 
   const markup = items.length
     ? items.map((item, index) => `
-      <div class="row ${index === 0 ? 'top1' : ''}">
-        <div class="rank">${medal(index)}${index + 1}</div>
-        <div class="name" title="${esc(item.name)}">${esc(item.name)}</div>
-        <div class="num">${item.assembled}</div>
-        <div class="num">${item.grinds}</div>
-        <div class="score">${item.score}</div>${type==='month'?`<div class="shift-count">${item.shifts??'—'}</div><div class="shift-average">${formatAverage(item.average)}</div>`:''}${rankGapCells(items,index,row=>type==='month'?row.average:row.score)}
+      <div class="row ${index === 0 ? 'top1' : ''}" role="row">
+        <div class="rank" role="cell">${medal(index)}${index + 1}</div>
+        <div class="name" role="cell" title="${esc(item.name)}">${esc(item.name)}</div>
+        <div class="num" role="cell">${item.assembled}</div>
+        <div class="num" role="cell">${item.grinds}</div>
+        <div class="score" role="cell">${item.score}</div>${type==='month'?`<div class="shift-count" role="cell">${item.shifts??'—'}</div><div class="shift-average" role="cell">${formatAverage(item.average)}</div>`:''}${rankTableGapCells(items,index,row=>type==='month'?row.average:row.score)}
       </div>
     `).join('')
     : '<div class="empty">Нет данных</div>';
@@ -398,8 +399,8 @@ function renderOverallStats(stats) {
 
     element.innerHTML = `
       <div class="overall-period-title">${periodTitle}</div>
-      <div class="overall-number">${data ? Number(data.score || 0).toLocaleString('ru-RU') : '—'}</div>
-      <div class="overall-label">общие баллы</div>
+      <div class="overall-number" id="${sections[type]}Value">${data ? Number(data.score || 0).toLocaleString('ru-RU') : '—'}</div>
+      <div class="overall-label" id="${sections[type]}Label">общие баллы</div>
     `;
   }
 }

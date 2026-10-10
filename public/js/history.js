@@ -70,7 +70,7 @@ async function inspectCalendarMonth(year,month){
   const report=document.getElementById('reportPanel'),toggle=document.getElementById('reportToggle');
   toggle.onclick=()=>{report.hidden=!report.hidden;toggle.setAttribute('aria-expanded',String(!report.hidden));if(report.hidden){pop.hidden=true;open.setAttribute('aria-expanded','false');}};
   function close(){pop.hidden=true;open.setAttribute('aria-expanded','false');open.focus();}
-  function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();close();report.hidden=true;toggle.setAttribute('aria-expanded','false');loadAll();}
+  function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();pop.hidden=true;open.setAttribute('aria-expanded','false');report.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();loadAll();}
   function render(){
     label();document.getElementById('calendarTitle').textContent=`${MONTH_NAMES[view.getMonth()]} ${view.getFullYear()}`;body.replaceChildren();
     const type=activePeriodType(),first=new Date(view.getFullYear(),view.getMonth(),1),last=new Date(view.getFullYear(),view.getMonth()+1,0);

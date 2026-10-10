@@ -27,6 +27,7 @@ function workbookInputs(result,selection,scope,category) {
     key:fingerprint(stable({formatVersion,period:effectivePeriod(selection),categories:chosen,
       dashboard:Object.fromEntries(chosen.map(key=>[key,key==='summary'?result.dashboard.summary?.[selection.type]||[]:result.dashboard[key]?.[selection.type]?.data||[]])),
       report:Object.fromEntries(reportKeys.map(key=>[key,report?.[key]??null])),
+      ...(reportKeys.length?{reportNames:report?.names||{}}:{}),
       updated:new Date(result.updatedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),errors:result.errors||[]})),
     cacheable:!result.stale&&!(result.errors||[]).some(Boolean)&&reportKeys.every(key=>report?.[key]&&!(report[key].warnings||[]).length)
   };
@@ -42,12 +43,12 @@ export class ExportCache {
     this.memory=new Map();this.memoryBytes=0;this.jobs=new Jobs();this.storageTail=Promise.resolve();
     this.metrics={memoryHits:0,durableHits:0,builds:0,bypasses:0,oversized:0,cacheErrors:0};
   }
-  async initialize() {
+  async initialize({cleanup=true}={}) {
     await migrate(this.db,'export-cache-v1',`CREATE TABLE IF NOT EXISTS export_files(
       key text PRIMARY KEY,body bytea NOT NULL,size_bytes integer NOT NULL CHECK(size_bytes>=0),
       expires_at timestamptz NOT NULL,last_used_at timestamptz NOT NULL);
       CREATE INDEX IF NOT EXISTS export_files_expires ON export_files(expires_at);`);
-    await this.cleanup();
+    if(cleanup)await this.cleanup();
   }
   remember(key,body,expiresAt) {
     if(this.memory.has(key)){this.memoryBytes-=this.memory.get(key).body.length;this.memory.delete(key);}

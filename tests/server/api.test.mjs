@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {scryptSync} from 'node:crypto';
 import {once} from 'node:events';
+import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {Pool} from 'pg';
 import {initializeDatabase} from '../../server/database.mjs';
@@ -33,9 +34,11 @@ const get=path=>fetch(base+path);let cookie;
 const post=(path,value,authenticated=true)=>fetch(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(authenticated&&cookie?{Cookie:cookie}:{})},body:JSON.stringify(value)});
 try {
  assert.equal((await get('/api/health')).status,200);assert.equal((await (await get('/api/bootstrap')).json()).admin,false);
+ assert.equal((await get('/api/sync/status')).status,401,'operational diagnostics require an administrator');
  assert.equal((await fetch(base+'/api/sync',{method:'POST'})).status,403);assert.equal((await post('/api/sync',{},false)).status,401);
  assert.equal((await post('/api/login',{password:'wrong'},false)).status,401);
  const login=await post('/api/login',{password:'test-password'},false);assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];assert(login.headers.get('set-cookie').includes('HttpOnly'));
+ assert.equal((await fetch(base+'/api/sync/status',{headers:{Cookie:cookie}})).status,200);
  const query='?live=false&anchor=05.10.2026&type=today';const initial=await (await get('/api/dashboard'+query)).json();assert.equal(initial.dashboard.main.today.data[0].score,1);
  const unchanged=await (await get('/api/dashboard'+query+'&etag='+initial.etag)).json();assert.equal(unchanged.unchanged,true);
  const ordinaryGet=service.get.bind(service);
@@ -45,6 +48,12 @@ try {
   assert.equal(warning.unchanged,undefined,'an unchanged response must not hide warnings in the existing client');assert.deepEqual(warning.errors,['Отгрузки ИМ: временно недоступны']);
  }finally{service.get=ordinaryGet;}
  const html=await (await get('/')).text();assert(html.includes('js/local-client.js'));const asset=await get('/js/app.js');const etag=asset.headers.get('etag');assert(etag);assert(!(await asset.text()).trim().endsWith('loadAll();'));assert.equal((await fetch(base+'/js/app.js',{headers:{'If-None-Match':etag}})).status,304);
+ for(const name of ['manrope-latin-wght-normal.woff2','manrope-cyrillic-wght-normal.woff2']){
+  const response=await get('/fonts/'+name);assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'font/woff2');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL('../../public/fonts/'+name,import.meta.url)),'font responses preserve the original binary bytes');
+  assert.equal((await fetch(base+'/fonts/'+name,{headers:{'If-None-Match':response.headers.get('etag')}})).status,304);
+ }
+ assert.equal((await get('/fonts/nonexistent.woff2')).status,404);assert.equal((await get('/fonts/font.svg')).status,404);
  assert.equal((await get('/api/csv?url='+encodeURIComponent('https://docs.google.com/spreadsheets/d/other/edit'))).status,403);
  const exported=await get('/api/export'+query),exportedBytes=Buffer.from(await exported.arrayBuffer());assert.equal(exportedBytes.readUInt32LE(0),0x04034b50);
  assert.deepEqual(Buffer.from(await (await get('/api/export'+query)).arrayBuffer()),exportedBytes);assert.equal(exports.stats().builds,1,'HTTP repeated export reuses stored workbook');

@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Smena PostgreSQL
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/top-collectors
+ExecStart=/usr/bin/node /opt/top-collectors/scripts/backup.mjs backup
+UMask=0077

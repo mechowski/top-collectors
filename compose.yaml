@@ -20,10 +20,29 @@ services:
       WORKER_CACHE_MIB: ${WORKER_CACHE_MIB:-64}
       MAIN_CACHE_MIB: ${MAIN_CACHE_MIB:-64}
       PG_POOL_MAX: ${PG_POOL_MAX:-8}
+      PG_CONNECT_TIMEOUT_MS: ${PG_CONNECT_TIMEOUT_MS:-5000}
+      PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-30000}
+      PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-10000}
+      PG_IDLE_TRANSACTION_TIMEOUT_MS: ${PG_IDLE_TRANSACTION_TIMEOUT_MS:-60000}
       EXPORT_CACHE_MIB: ${EXPORT_CACHE_MIB:-64}
       EXPORT_CACHE_TTL_SECONDS: ${EXPORT_CACHE_TTL_SECONDS:-86400}
       EXPORT_CACHE_ENTRIES: ${EXPORT_CACHE_ENTRIES:-64}
+      API_READ_REQUESTS_PER_MINUTE: ${API_READ_REQUESTS_PER_MINUTE:-120}
+      API_READ_GLOBAL_REQUESTS_PER_MINUTE: ${API_READ_GLOBAL_REQUESTS_PER_MINUTE:-600}
+      LOGIN_REQUESTS_PER_MINUTE: ${LOGIN_REQUESTS_PER_MINUTE:-60}
+      LOGIN_CONCURRENT_REQUESTS: ${LOGIN_CONCURRENT_REQUESTS:-2}
+      RATE_LIMIT_MAX_CLIENTS: ${RATE_LIMIT_MAX_CLIENTS:-4096}
       TZ: Europe/Moscow
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(4000)}).then(async r=>{if(!r.ok||!(await r.json()).ok)process.exit(1)}).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 4
     depends_on:
       db:
         condition: service_healthy

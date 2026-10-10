@@ -40,6 +40,10 @@ const warningFile=await cache.get(warnings,selection);await cache.get(warnings,s
 await assert.rejects(cache.get(result,selection,'bad'),{status:400});
 now+=1001;const beforeExpired=calls;await cache.get(result,selection);assert.equal(calls,beforeExpired+1,'TTL expiry requires a new file');
 
+const namedOnly=clone(result);namedOnly.reportOrders.periods.month.wholesale.people['елкин петр']=1;namedOnly.reportOrders.periods.month.wholesale.total++;namedOnly.reportOrders.periods.month.summary.people['елкин петр']=1;namedOnly.reportOrders.periods.month.summary.total++;namedOnly.reportOrders.periods.month.names={'елкин петр':'Ёлкин Пётр'};
+const beforeNames=calls,namedFile=await cache.get(namedOnly,selection);assert(namedFile.includes(Buffer.from('Ёлкин Пётр')));await cache.get(namedOnly,selection);assert.equal(calls,beforeNames+1);
+const renamedOnly=clone(namedOnly);renamedOnly.reportOrders.periods.month.names['елкин петр']='ЕЛКИН ПЕТР';const renamedFile=await cache.get(renamedOnly,selection);assert.equal(calls,beforeNames+2,'export-only display names are part of the workbook cache key');assert(renamedFile.includes(Buffer.from('ЕЛКИН ПЕТР')));assert(!renamedFile.includes(Buffer.from('Ёлкин Пётр')));
+
 await db.query('DELETE FROM export_files');
 let release,parallelCalls=0;
 const waiting=new Promise(resolve=>{release=resolve;});

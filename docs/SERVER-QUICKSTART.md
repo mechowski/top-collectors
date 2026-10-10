@@ -88,7 +88,7 @@ finally {
 В папке проекта сначала создайте резервную копию (нужен Node.js):
 
 ```bash
-node server/backup.mjs backup
+npm run backup
 git switch main
 git pull --ff-only
 docker compose up -d --build
@@ -96,7 +96,7 @@ docker compose up -d --build
 
 Эти команды подходят для Terminal на Mac и PowerShell на ПК. Резервная копия появится в `backups/`; сохраните её и `.env` отдельно от Git. Если Git сообщает о локальном изменении `compose.yaml`, сохраните настройку `APP_ORIGIN` для нужного сценария перед обновлением.
 
-Не запускайте `server/setup.mjs` повторно на уже настроенной копии.
+Не запускайте `npm run setup` повторно на уже настроенной копии.
 
 ## Остановка и журнал
 

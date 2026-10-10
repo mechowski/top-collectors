@@ -67,7 +67,7 @@
     if (target !== detailTarget || signature !== detailSignature) {
       target.innerHTML = entries.map(({key, period, loaded, range, stats}) => {
         if(!loaded)return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label}</div><p class="hint">Выберите этот период для загрузки статистики.</p></div>`;
-        const person = stats.people.find(item => item.name === name) || { main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0, total: 0 };
+        const person = stats.people.find(item => personKey(item.name) === personKey(name)) || { main: { assembled: 0, grinds: 0, points: 0 }, wholesale: 0, fbs: 0, total: 0 };
         return `<div class="people-detail-period"><div class="people-detail-period-title">${period.label} · ${sheetName(range.start)} — ${sheetName(range.end)}</div><div class="people-detail-grid"><div><span>Сборка ИМ</span><b>${numbers.format(person.main.points)}</b></div><div><span>Собрано</span><b>${numbers.format(person.main.assembled)}</b></div><div><span>Помол</span><b>${numbers.format(person.main.grinds)}</b></div><div><span>Опт</span><b>${numbers.format(person.wholesale)}</b></div><div><span>ФБС</span><b>${numbers.format(person.fbs)}</b></div>${key==='month'?`<div><span>Смены по данным сборки</span><b>${person.shifts??0}</b></div><div><span>Баллов за смену</span><b>${average(person.average)}</b></div>`:''}<div class="people-detail-total"><span>Итого баллов</span><b>${numbers.format(person.total)}</b></div></div></div>`;
       }).join('');
       detailTarget = target; detailSignature = signature;
@@ -86,7 +86,11 @@
       if (previous?.target === target && previous.signature === signature) return;
       const markup = people.length ? people.map((person, index) => {
         const share = totalPoints !== 0 ? person.total / totalPoints * 100 : 0;
-        return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${numbers.format(person.total)}</div>${key==='month'?`<div class="shift-count">${person.shifts}</div><div class="shift-average">${average(person.average)}</div>`:`<div class="people-overall-points">${shares.format(share)}%</div>`}${rankGapCells(people,index,row=>key==='month'?row.average:row.total)}</div>`;
+        const gaps = rankGapCells(people,index,row=>key==='month'?row.average:row.total);
+        const gapValues = [...gaps.matchAll(/>([^<]*)<\/div>/g)].map(match => match[1]);
+        const metrics = key==='month'?`Смены: ${person.shifts}. Баллов за смену: ${average(person.average)}.`:`Доля: ${shares.format(share)}%.`;
+        const label = `Открыть статистику: ${person.name}. Место: ${index+1}. Общие баллы: ${numbers.format(person.total)}. ${metrics} Отставание от лидера: ${gapValues[0]}. Отставание от предыдущего места: ${gapValues[1]}.`;
+        return `<div class="people-overall-row ${index === 0 ? 'top1' : ''}" data-person-name="${esc(person.name)}" role="button" tabindex="0" aria-label="${esc(label)}" title="Открыть расширенную статистику"><div class="rank">${index < 3 ? ['🥇', '🥈', '🥉'][index] + ' ' : ''}${index + 1}</div><div class="name" title="${esc(person.name)}">${esc(person.name)}</div><div class="people-overall-score">${numbers.format(person.total)}</div>${key==='month'?`<div class="shift-count">${person.shifts}</div><div class="shift-average">${average(person.average)}</div>`:`<div class="people-overall-points">${shares.format(share)}%</div>`}${gaps}</div>`;
       }).join('') : '<div class="empty">'+(!isPeriodLoaded(key)?'Период не загружен':state.lastError?'Данные недоступны или неполны':'Нет данных')+'</div>';
       renderedPeriods.set(key, {target, signature, markup});
       if (previous?.target === target && previous.markup === markup) return;

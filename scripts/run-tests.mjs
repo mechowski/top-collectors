@@ -1,6 +1,29 @@
 import {spawnSync} from 'node:child_process';
+import {readdirSync} from 'node:fs';
+import {join,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+
 const root=fileURLToPath(new URL('../',import.meta.url));
-const files=["tests/client/logic.test.cjs", "tests/client/drips-stock.test.cjs", "tests/client/migration.test.cjs", "tests/client/history.test.cjs", "tests/client/carriers.test.cjs", "tests/client/audit.test.cjs", "tests/client/export.test.cjs", "tests/client/rankings.test.cjs", "tests/server/engine.test.mjs", "tests/server/sources.test.mjs", "tests/server/cache.test.mjs", "tests/server/api.test.mjs", "tests/server/backup.test.mjs", "tests/server/report-orders.test.mjs", "tests/server/service.test.mjs", "tests/server/local-client.test.cjs", "tests/server/performance.test.mjs", "tests/server/config.test.mjs", "tests/server/month-archives.test.mjs", "tests/server/frozen-periods.test.mjs", "tests/server/background-refresh.test.mjs", "tests/server/export-cache.test.mjs"];
-files.push('tests/client/search-performance.test.cjs','tests/client/rating-render.test.cjs','tests/client/carrier-render.test.cjs','tests/client/calendar-api.test.cjs','tests/server/calendar.test.mjs','tests/client/theme.test.cjs');
-for(const file of files){const result=spawnSync(process.execPath,[file],{cwd:root,stdio:'inherit'});if(result.status!==0)process.exit(result.status||1);}
+function discover(directory) {
+ return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
+  const path=join(directory,entry.name);
+  return entry.isDirectory()?discover(path):entry.isFile()&&/\.test\.(?:cjs|mjs)$/.test(entry.name)?[relative(root,path)]:[];
+ });
+}
+const files=process.argv.slice(2);
+if(!files.length)files.push(...discover(join(root,'tests')).sort());
+const failed=[];
+for(const file of files) {
+ console.log('\nTEST:',file);
+ const result=spawnSync(process.execPath,[file],{cwd:root,stdio:'inherit'});
+ if(result.error||result.status!==0) {
+  failed.push(file);
+  if(result.error)console.error(result.error.message);
+  if(result.signal)console.error('Test process terminated:',result.signal);
+ }
+}
+console.log(`\nTests: ${files.length-failed.length}/${files.length} files passed`);
+if(failed.length) {
+ console.error('Failed test files:\n'+failed.map(file=>'  '+file).join('\n'));
+ process.exitCode=1;
+}

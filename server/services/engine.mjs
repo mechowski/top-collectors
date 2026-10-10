@@ -57,7 +57,23 @@ export async function shipments(settings,reader,options={}) {
   const errors=[];
   await Promise.all([
    (async()=>{if(!state.config.sheetUrl)return;try{const sheet=await fetchSheet(carrierToday());updateCarrierData(sheet,state.config);if(sheet.stale)errors.push('Отгрузки ИМ: устаревшие данные из кэша');}catch(error){updateCarrierData(null,state.config);errors.push('Отгрузки ИМ: '+error.message);}})(),
-   (async()=>{if(!state.config.wholesaleSheetUrl)return;const target=nextWorkday(moscowDate()),name='Путевой лист '+MONTH_NAMES[target.getMonth()];try{const sheet=await fetchWholesaleSheet({name,year:target.getFullYear()});updateWholesaleProgress([{name,sheet}],target);if(sheet.stale)errors.push('Отгрузки ОПТ: устаревшие данные из кэша');}catch(error){wholesaleProgressState.date=carrierToday();wholesaleProgressState.stats=null;wholesaleProgressState.error=error.message;errors.push('Отгрузки ОПТ: '+error.message);}})()
+   (async()=>{
+    if(!state.config.wholesaleSheetUrl)return;
+    const today=moscowDate(),target=nextWorkday(today),sources=[today,target].map(date=>({name:'Путевой лист '+MONTH_NAMES[date.getMonth()],year:date.getFullYear()}));
+    const unique=sources.filter((source,index)=>sources.findIndex(item=>item.name===source.name&&item.year===source.year)===index);
+    const parts=await Promise.all(unique.map(async source=>{try{return {...source,sheet:await fetchWholesaleSheet(source)};}catch(error){return {...source,error};}}));
+    const available=parts.filter(part=>part.sheet);
+    if(available.length){
+     updateWholesaleProgress(available,target);
+     for(const part of parts)if(part.error&&![400,404].includes(part.error.status))errors.push('Отгрузки ОПТ: '+part.name+': '+part.error.message);
+     if(wholesaleProgressState.error)errors.push('Отгрузки ОПТ: '+wholesaleProgressState.error);
+     if(available.some(part=>part.sheet.stale))errors.push('Отгрузки ОПТ: устаревшие данные из кэша');
+    }else{
+     wholesaleProgressState.date=carrierToday();wholesaleProgressState.stats=null;
+     wholesaleProgressState.error=parts.find(part=>part.year===target.getFullYear()&&part.name==='Путевой лист '+MONTH_NAMES[target.getMonth()])?.error?.message||'Нет доступных месячных путевых листов.';
+     errors.push('Отгрузки ОПТ: '+wholesaleProgressState.error);
+    }
+   })()
   ]);
   return {carriers:carrierState,wholesaleProgress:wholesaleProgressState,errors};
  })()`,ctx)));

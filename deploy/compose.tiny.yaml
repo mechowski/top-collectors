@@ -1,0 +1,21 @@
+# Optional starting profile for a 1 vCPU / 2 GiB VPS. Measure real workloads;
+# cache budgets limit retained entries, not total process memory.
+services:
+  app:
+    environment:
+      ENGINE_WORKERS: ${ENGINE_WORKERS:-1}
+      ENGINE_QUEUE_CAPACITY: ${ENGINE_QUEUE_CAPACITY:-8}
+      WORKER_CACHE_MIB: ${WORKER_CACHE_MIB:-32}
+      MAIN_CACHE_MIB: ${MAIN_CACHE_MIB:-16}
+      PG_POOL_MAX: ${PG_POOL_MAX:-4}
+      EXPORT_CACHE_MIB: ${EXPORT_CACHE_MIB:-16}
+      EXPORT_CACHE_ENTRIES: ${EXPORT_CACHE_ENTRIES:-32}
+  db:
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=30
