@@ -10,7 +10,6 @@
     // Old module links also lead to the only remaining view.
     if (location.hash === '#home' || location.hash === '#drips') history.replaceState(null,'',location.pathname + location.search + '#collectors');
     $id('collectorsView').hidden = false;
-    $id('breadcrumbCurrent').textContent = 'Рейтинг команды';
     document.title = 'Бутылочница — соревнование сборщиков';
   }
   function setPeriod(period) {

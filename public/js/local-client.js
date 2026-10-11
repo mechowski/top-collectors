@@ -72,7 +72,7 @@ let sharedArrivalCacheKey='',arrivalNextRead=0,arrivalJob=null,arrivalGeneration
 function currentArrivalKey(){return JSON.stringify([state.config.sheetUrl||'',carrierToday()]);}
 function renderLocalError(){
  state.lastError=[bootstrapError,dashboardError,arrivalError].filter(Boolean).join(' ');
- const root=$('error'),markup=bootstrapError?'<p>'+esc(bootstrapError)+'</p>':state.lastError?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
+ const root=$('error'),markup=bootstrapError?'<p>'+esc(bootstrapError)+'</p>':state.lastError?'<details><summary>Есть проблемы с данными</summary><p>'+esc(state.lastError)+'</p></details>':'';
  root.style.display=state.lastError?'block':'none';if(root.innerHTML!==markup)root.innerHTML=markup;
 }
 function refreshSharedArrivals(force=false){

@@ -16,15 +16,14 @@
 <header class="site-header">
   <a class="brand" href="#collectors" aria-label="Бутылочница — рейтинг сборщиков"><img class="brand-mark" src="assets/butylochnitsa.svg" width="56" height="56" alt=""><span class="brand-name">Бутылочница<span class="brand-sub">Соревнование сборщиков</span></span></a>
   <p class="site-purpose">Каждая сборка — вклад в результат команды</p>
+  <div class="site-header-actions"><time id="portalDate"></time><button class="secondary theme-toggle" id="themeToggle" type="button">Светлая тема</button></div>
 </header>
 <div class="portal-shell" id="workspace" tabindex="-1">
-<header class="topbar"><div class="breadcrumb"><span class="breadcrumb-root">Статистика участка сборки</span> <span>/</span> <b id="breadcrumbCurrent">Рейтинг команды</b></div><div class="topbar-actions"><time id="portalDate"></time><button class="secondary theme-toggle" id="themeToggle" type="button">Светлая тема</button></div></header>
 
 <main class="container" id="collectorsView">
   <div class="connect-banner" id="connectBanner"><div class="connect-symbol" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/></svg></div><div><strong>Подключите данные команды</strong><p>Добавьте Google Таблицы и выберите столбцы в админ-панели.</p></div><button class="secondary" id="connectTable">Подключить таблицы</button></div>
   <div class="dashboard-layout"><div class="dashboard-primary">
 <div class="period-context"><span id="periodMode" role="status" aria-live="polite"></span><button class="secondary" id="resetPeriod" type="button">Вернуться к текущим данным</button></div>
-  <div id="error" class="error" role="status"></div>
 
   <div class="results-heading"><h1 class="section-title">Результаты сборки</h1><div class="header-actions"><div class="refresh-controls"><button class="secondary" id="refreshNow" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1"/></svg>Обновить</button><div class="sync-status" id="syncStatus" role="status">Таблицы не подключены</div></div><details class="settings-menu" id="settingsMenu"><summary aria-label="Открыть настройки"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Настройки</summary><div class="settings-menu-panel"><button class="secondary" id="weightOpen" type="button" style="display:none">Вес</button><button id="adminOpen" type="button">Админ-панель</button></div></details></div></div>
   <section class="overall-stats" aria-label="Результаты и выбор периода">
@@ -61,7 +60,8 @@
     <div data-result-period="week" class="board"><h2 class="board-title">Эта неделя</h2><p class="board-period" id="fbsPeriodWeek"></p><div class="statusbar"><div class="live"><span class="dot" id="fbsDotWeek"></span><span id="fbsUpdatedWeek">Ожидание</span></div><span id="fbsTotalWeek"></span></div><div class="leaderboard" role="table" aria-label="Рейтинг сборщиков"><div class="wholesale-table-head" role="row"><div role="columnheader">Место</div><div role="columnheader">ФИО</div><div role="columnheader">Кол-во шт.</div><div title="Разница по показателю сортировки" role="columnheader">До лидера</div><div title="Разница с предыдущим местом" role="columnheader">До пред.</div></div><div id="fbsRowsWeek" role="rowgroup"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
     <div data-result-period="month" class="board"><h2 class="board-title">Этот месяц</h2><p class="board-period" id="fbsPeriodMonth"></p><div class="statusbar"><div class="live"><span class="dot" id="fbsDotMonth"></span><span id="fbsUpdatedMonth">Ожидание</span></div><span id="fbsTotalMonth"></span></div><div class="leaderboard" role="table" aria-label="Рейтинг сборщиков"><div class="wholesale-table-head" role="row"><div role="columnheader">Место</div><div role="columnheader">ФИО</div><div role="columnheader">Кол-во шт.</div><div role="columnheader">Смены</div><div role="columnheader">Шт. / смену</div><div title="Разница по показателю сортировки" role="columnheader">До лидера</div><div title="Разница с предыдущим местом" role="columnheader">До пред.</div></div><div id="fbsRowsMonth" role="rowgroup"><div class="empty">Подключите «Путевой лист» в админ-панели.</div></div></div></div>
   </section>
-</div><aside class="dashboard-tools" id="dashboardTools" aria-label="Инструменты смены">
+</div><aside class="dashboard-tools" id="dashboardTools" aria-label="Отгрузки и состояние данных">
+    <div id="error" class="error" role="status"></div>
   </aside></div>
   <p class="footer"><span>Бутылочница / Рейтинг сборщиков</span><span id="settingsStorageHint">Обновление по выбранному интервалу · Настройки сохраняются в этом браузере</span></p>
 </main>
