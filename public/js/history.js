@@ -56,6 +56,36 @@ async function inspectCalendarMonth(year,month){
 }
 (() => {
   const pop=document.getElementById('calendarPopover'),open=document.getElementById('calendarOpen'),body=document.getElementById('calendarBody');let view=new Date(selectedPeriod.anchor),checking=false,sequence=0;
+  function positionCalendar(){
+    if(pop.hidden||typeof window==='undefined')return;
+    if(!window.matchMedia?.('(max-width: 760px)').matches){
+      for(const key of ['--calendar-top','--calendar-left','--calendar-max-height'])pop.style.removeProperty(key);
+      return;
+    }
+    const viewport=window.visualViewport,margin=16,gap=8;
+    const left=(viewport?.offsetLeft||0)+margin,top=(viewport?.offsetTop||0)+margin;
+    const right=left+(viewport?.width||window.innerWidth)-margin*2;
+    const bottom=top+(viewport?.height||window.innerHeight)-margin*2;
+    const anchor=open.getBoundingClientRect(),height=bottom-top;
+    const below=Math.max(0,Math.min(height,bottom-anchor.bottom-gap));
+    const above=Math.max(0,Math.min(height,anchor.top-top-gap));
+    const naturalHeight=pop.scrollHeight+pop.offsetHeight-pop.clientHeight;
+    const placeBelow=naturalHeight<=below||below>=above;
+    pop.style.setProperty('--calendar-max-height',`${placeBelow?below:above}px`);
+    const rect=pop.getBoundingClientRect();
+    const y=placeBelow?anchor.bottom+gap:anchor.top-gap-rect.height;
+    pop.style.setProperty('--calendar-top',`${Math.max(top,Math.min(bottom-rect.height,y))}px`);
+    pop.style.setProperty('--calendar-left',`${Math.max(left,Math.min(right-rect.width,anchor.left))}px`);
+  }
+  let placementFrame=0;
+  function schedulePlacement(){
+    if(pop.hidden||placementFrame)return;
+    placementFrame=window.requestAnimationFrame(()=>{placementFrame=0;positionCalendar();});
+  }
+  window.addEventListener('resize',schedulePlacement);
+  document.addEventListener('scroll',schedulePlacement,true);
+  window.visualViewport?.addEventListener('resize',schedulePlacement);
+  window.visualViewport?.addEventListener('scroll',schedulePlacement);
   function label(){
     const type=activePeriodType(),im=selectedRange(type),wh=wholesalePeriod(type);
     document.body.dataset.mode=selectedPeriod.live?'current':'archive';
@@ -71,7 +101,7 @@ async function inspectCalendarMonth(year,month){
   toggle.onclick=()=>{report.hidden=!report.hidden;toggle.setAttribute('aria-expanded',String(!report.hidden));if(report.hidden){pop.hidden=true;open.setAttribute('aria-expanded','false');}};
   function close(){pop.hidden=true;open.setAttribute('aria-expanded','false');open.focus();}
   function choose(date,live=false){if(state.busy)return;selectedPeriod.live=live;selectedPeriod.anchor=new Date(date);state.dashboard=null;state.loadedPeriod=null;state.lastLoadedAt=null;clearDashboardDataCache();label();pop.hidden=true;open.setAttribute('aria-expanded','false');report.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();loadAll();}
-  function render(){
+  function renderContents(){
     label();document.getElementById('calendarTitle').textContent=`${MONTH_NAMES[view.getMonth()]} ${view.getFullYear()}`;body.replaceChildren();
     const type=activePeriodType(),first=new Date(view.getFullYear(),view.getMonth(),1),last=new Date(view.getFullYear(),view.getMonth()+1,0);
     const add=(text,date,className='')=>{const b=document.createElement('button');b.type='button';b.className=`calendar-cell ${className}`;b.textContent=text;b.disabled=checking||state.busy||!calendarRangeAvailable(date,type);b.setAttribute('aria-label',type==='today'?sheetName(date):text);const chosen=type==='month'?date.getFullYear()===selectedPeriod.anchor.getFullYear()&&date.getMonth()===selectedPeriod.anchor.getMonth():type==='week'?date>=selectedRange('week').start&&date<=selectedRange('week').end:sheetName(date)===sheetName(selectedPeriod.anchor);if(chosen){b.classList.add('selected');b.setAttribute('aria-pressed','true');}b.onclick=()=>choose(date);body.append(b);};
@@ -80,6 +110,7 @@ async function inspectCalendarMonth(year,month){
     body.className='calendar-days';for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const el=document.createElement('span');el.className='calendar-weekday';el.textContent=name;body.append(el);}for(let i=0;i<(first.getDay()+6)%7;i++)body.append(document.createElement('span'));
     for(const d of dates(first,last))add(String(d.getDate()),d,sheetName(d)===sheetName(moscowDate())?'is-today':'');
   }
+  function render(){renderContents();positionCalendar();}
   async function inspect(){const id=++sequence;checking=true;document.getElementById('calendarPrev').disabled=true;document.getElementById('calendarNext').disabled=true;document.getElementById('calendarStatus').textContent='Проверка доступных дат без загрузки статистики…';render();const result=await inspectCalendarMonth(view.getFullYear(),view.getMonth());if(id!==sequence)return;checking=false;document.getElementById('calendarPrev').disabled=false;document.getElementById('calendarNext').disabled=false;document.getElementById('calendarStatus').textContent=result.uncertain?'Доступные даты отмечены. Часть листов отсутствует или недоступна.':'Доступны только периоды с данными.';render();}
   open.onclick=()=>{if(!pop.hidden){close();return;}pop.hidden=false;open.setAttribute('aria-expanded','true');view=new Date(selectedPeriod.anchor);inspect();};
   document.getElementById('calendarPrev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);inspect();};document.getElementById('calendarNext').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);inspect();};
