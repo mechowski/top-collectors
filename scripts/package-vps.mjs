@@ -13,7 +13,7 @@ if(git('status','--porcelain','--untracked-files=no'))throw Error('Сначал�
 const commit=git('rev-parse','HEAD');
 const output=resolve(process.argv[2]||`${root}/releases/butylochnitsa-${commit.slice(0,8)}.tar.gz`);
 if([output,output+'.sha256',output+'.json'].some(existsSync))throw Error('Пакет или его метаданные уже существуют.');
-const allowed=['Dockerfile','.dockerignore','.gitignore','compose.yaml','package.json','package-lock.json','README.md','AGENTS.md','public','server','scripts','deploy','docs','tests'];
+const allowed=['Dockerfile','.dockerignore','.gitignore','compose.yaml','package.json','package-lock.json','README.md','AGENTS.md','.agents/tool-sources.json','.agents/skills/frontend-design','public','server','scripts','deploy','docs','tests'];
 const files=git('ls-tree','-r','--name-only',commit,'--',...allowed).split('\n');
 if(files.some(file=>/(^|\/)(?:\.env|\.admin-password|backups|node_modules|\.git)(?:\/|$)/.test(file)))throw Error('В пакет попал запрещённый путь.');
 mkdirSync(dirname(output),{recursive:true});
