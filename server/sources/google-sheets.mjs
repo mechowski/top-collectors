@@ -1,5 +1,6 @@
 import {concurrencyLimit} from '../services/limit.mjs';
 import {Jobs} from '../services/jobs.mjs';
+import {SheetCatalog} from './sheet-catalog.mjs';
 const months = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const fail = (message, status = 400) => Object.assign(Error(message), {status});
 export function sheetId(url) {
@@ -23,6 +24,23 @@ export class GoogleSheets {
     for (const [name,value] of Object.entries({transientMaxEntries,transientBytes})) if (!Number.isSafeInteger(value)||value<0) throw new RangeError(`${name} must be a nonnegative safe integer`);
     this.snapshots = snapshots; this.fetcher = fetcher; this.clock = clock; this.limit = limit; this.todayTtlMs=todayTtlMs;this.jobs = new Jobs();
     this.transient = new Map(); this.transientSize = 0; this.transientMaxEntries = transientMaxEntries; this.transientBytes = transientBytes;
+    this.catalog = new SheetCatalog(async id => {
+      const {response, text} = await this.fetchText(new URL(`https://docs.google.com/spreadsheets/d/${id}/htmlview`));
+      if (!response.ok) throw fail('Не удалось проверить список листов Google Таблицы', 502);
+      return text;
+    }, {clock: this.clock, ttlMs: this.todayTtlMs});
+  }
+  fetchText(url) {
+    return this.limit(async () => {
+      const response = await this.fetcher(url, {signal: AbortSignal.timeout(15000)});
+      const chunks = []; let size = 0;
+      for await (const chunk of response.body || []) {
+        size += chunk.byteLength;
+        if (size > 10000000) throw fail('Лист слишком большой', 413);
+        chunks.push(Buffer.from(chunk));
+      }
+      return {response, text: Buffer.concat(chunks).toString('utf8')};
+    });
   }
   forgetTransient(key) {
     const entry = this.transient.get(key);
@@ -45,7 +63,9 @@ export class GoogleSheets {
   }
   read(id, sheet, query = '', options = {}) {
     const year = options.year || Number(moscowParts(this.clock()).year);
-    const key = JSON.stringify([id, sheet, query, year]);
+    // Old responses could be the default template mislabeled with a date.
+    // Only this namespace contains responses fetched from verified tab IDs.
+    const key = JSON.stringify([id, sheet, query, year, 'verified-tab-v1']);
     const transient = Boolean(query || options.transient);
     return this.jobs.run((transient?'transient:':'')+key, Boolean(options.force), () => this.load(key, id, sheet, query, year, options.force, transient));
   }
@@ -60,19 +80,13 @@ export class GoogleSheets {
     if (!force && cached?.status !== 200 && cached && age < 60000) throw fail(cached.body, cached.status);
     if (!force && cached?.status === 200 && (past || age < ttl)) return cached;
     try {
-      const url = new URL(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq`);
-      url.searchParams.set('tqx', 'out:csv'); url.searchParams.set('sheet', sheet);
-      if (query) url.searchParams.set('tq', query);
-      const {response, text} = await this.limit(async () => {
-        const response = await this.fetcher(url, {signal: AbortSignal.timeout(15000)});
-        const chunks = []; let size = 0;
-        for await (const chunk of response.body || []) {
-          size += chunk.byteLength;
-          if (size > 10000000) throw fail('Лист слишком большой', 413);
-          chunks.push(Buffer.from(chunk));
-        }
-        return {response, text: Buffer.concat(chunks).toString('utf8')};
-      });
+      const gid = await this.catalog.resolve(id, sheet, {force});
+      // Unlike gviz's default-sheet fallback, export rejects a deleted tab ID.
+      const url = new URL(`https://docs.google.com/spreadsheets/d/${id}/${query ? 'gviz/tq' : 'export'}`);
+      url.searchParams.set('gid', gid);
+      if (query) { url.searchParams.set('tqx', 'out:csv'); url.searchParams.set('sheet', sheet); url.searchParams.set('tq', query); }
+      else url.searchParams.set('format', 'csv');
+      const {response, text} = await this.fetchText(url);
       if (!response.ok || /^\s*</.test(text) || text.includes('Sign in')) throw fail('Не удалось прочитать Google Таблицу', [400,404].includes(response.status) ? response.status : 502);
       if (sheet.startsWith('Путевой лист') && !new RegExp('\\d{2}\\.\\d{2}\\.'+year).test(text)) throw fail('Лист не содержит дат выбранного года; проверьте источник архива', 404);
       if (transient) this.rememberTransient(transientKey,text);
@@ -80,7 +94,7 @@ export class GoogleSheets {
       return {body: text, status: 200};
     } catch (error) {
       // A disappearing previously imported sheet is not an empty day.
-      if (cached?.status === 200) return {...cached, stale: true};
+      if (!error.missingSheet && cached?.status === 200) return {...cached, stale: true};
       // Missing sheets and probes must not create permanent database rows.
       if ([400,404].includes(error.status)) this.rememberTransient(transientKey, error.message, error.status);
       throw error;
