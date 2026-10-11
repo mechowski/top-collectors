@@ -7,14 +7,11 @@
   const normalizeName=value=>String(value||'').trim().toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
   let employeeNames=new WeakMap(),employeeFilterQueued=false,modalReturnTarget=null;
   function setRoute() {
-    const route = location.hash === '#home' ? 'home' : location.hash === '#drips' ? 'drips' : 'collectors';
-    $id('homeView').hidden = route !== 'home';
-    $id('collectorsView').hidden = route !== 'collectors';
-    $id('dripsView').hidden = route !== 'drips';
-    if (route === 'drips') document.dispatchEvent(new Event('drips-opened'));
-    $id('breadcrumbCurrent').textContent = route === 'home' ? 'Обзор портала' : route === 'drips' ? 'Дрипы сток' : 'Топ сборщиков';
-    document.querySelectorAll('[data-route]').forEach(el => {el.classList.toggle('active',el.dataset.route===route);if(el.dataset.route===route)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    document.title = route==='home' ? 'Смена — рабочий портал' : route==='drips' ? 'Дрипы сток · Смена' : 'Топ сборщиков · Смена';
+    // Old module links also lead to the only remaining view.
+    if (location.hash === '#home' || location.hash === '#drips') history.replaceState(null,'',location.pathname + location.search + '#collectors');
+    $id('collectorsView').hidden = false;
+    $id('breadcrumbCurrent').textContent = 'Рейтинг команды';
+    document.title = 'Бутылочница — соревнование сборщиков';
   }
   function setPeriod(period) {
     if (!Object.hasOwn(periodNames,period)) throw new Error('Неизвестный период');
@@ -80,7 +77,6 @@
     const initializing=state.serverBootstrapStatus&&state.serverBootstrapStatus!=='ready';
     const serverUnavailable=state.serverBootstrapStatus==='error';
     $id('connectBanner').hidden=connected||Boolean(initializing);
-    $id('homeConnection').textContent=initializing?(serverUnavailable?'Нет связи с сервером':'Подключение к серверу…'):connected?'Источники настроены':'Таблицы ещё не подключены';
     const status=$id('syncStatus');status.classList.toggle('loading',state.busy);
     status.textContent=initializing?(serverUnavailable?'Сервер недоступен · нажмите «Обновить»':'Подключение к серверу…'):state.busy?'Обновление данных…':!connected?'Таблицы не подключены':state.lastError?'Обновление неполное · показаны доступные данные':state.lastLoadedAt?`Обновлено ${new Date(state.lastLoadedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Ожидание данных';
     $id('refreshNow').disabled=state.busy;
@@ -125,6 +121,6 @@
   const context=document.modelContext;
   if(context?.registerTool){
     const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});
-    try{Promise.resolve(context.registerTool({name:'navigate_collectors',title:'Открыть рейтинг сборщиков',description:'Открыть модуль и выбрать период и раздел без изменения данных.',inputSchema:{type:'object',properties:{period:{type:'string',enum:Object.keys(periodNames)},category:{type:'string',enum:Object.keys(categoryNames)}},required:['period','category'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(!input||!Object.hasOwn(periodNames,input.period)||!Object.hasOwn(categoryNames,input.category))throw new Error('Укажите допустимые период и раздел');location.hash='collectors';setRoute();setPeriod(input.period);setCategory(input.category);return{period:document.body.dataset.period,category:document.body.dataset.category};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}
+    try{Promise.resolve(context.registerTool({name:'navigate_collectors',title:'Открыть рейтинг сборщиков',description:'Открыть рейтинг и выбрать период и раздел без изменения данных.',inputSchema:{type:'object',properties:{period:{type:'string',enum:Object.keys(periodNames)},category:{type:'string',enum:Object.keys(categoryNames)}},required:['period','category'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(!input||!Object.hasOwn(periodNames,input.period)||!Object.hasOwn(categoryNames,input.category))throw new Error('Укажите допустимые период и раздел');location.hash='collectors';setRoute();setPeriod(input.period);setCategory(input.category);return{period:document.body.dataset.period,category:document.body.dataset.category};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}
   }
 })();

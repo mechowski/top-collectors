@@ -107,8 +107,7 @@ function renderCarriers(){
 }
 function carrierClocksVisible(){
   if(typeof document==='undefined'||document.hidden||document.visibilityState==='hidden')return false;
-  const route=typeof location==='undefined'?'':location.hash;
-  return route!=='#home'&&route!=='#drips';
+  return true;
 }
 function updateCarrierClocks(){
   if(!carrierClocksVisible()||!document.getElementById)return;

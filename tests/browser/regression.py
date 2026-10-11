@@ -262,15 +262,14 @@ def main():
                             check(prefix + ' admin close restores visible focus', focus(page)['visible'] and focus(page)['tag'] != 'BODY')
                             check(prefix + ' server login copy correct',
                                   'При первом входе этот пароль сохранится' not in page.locator('#loginView').inner_text())
-                            page.locator('a[data-route="home"]').click()
-                            page.wait_for_function("!document.querySelector('#homeView').hidden")
-                            check(prefix + ' home visible', page.locator('#homeView').is_visible())
-                            check(prefix + ' home no overflow', page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-                            requests_before = len(dashboard_requests)
-                            page.clock.fast_forward(61000)
-                            page.wait_for_load_state('networkidle')
-                            check(prefix + ' polling pauses on home', len(dashboard_requests), requests_before)
-                            page.locator('a[data-route="collectors"]').click()
+                            check(prefix + ' standalone title', page.title(), 'Бутылочница — соревнование сборщиков')
+                            check(prefix + ' old modules removed', page.locator('#homeView,#dripsView,[data-route="home"],[data-route="drips"]').count(), 0)
+                            check(prefix + ' logo loaded', page.locator('.brand-mark').evaluate('(img)=>img.complete && img.naturalWidth>0'))
+                            for old_route in ['home', 'drips']:
+                                page.evaluate("route=>location.hash=route", old_route)
+                                page.wait_for_function("location.hash==='#collectors'")
+                                check(prefix + ' legacy ' + old_route + ' shows statistics', page.locator('#collectorsView').is_visible())
+                            page.locator('.brand').click()
                             ready(page)
                             page.locator('#themeToggle').click()
                             check(prefix + ' theme switches', page.locator('html').get_attribute('data-theme'),

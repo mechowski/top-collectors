@@ -89,8 +89,8 @@ document.hidden=false;document.dispatchEvent(new domWindow.Event('visibilitychan
 assert.equal(intervals.size,1);assert.notEqual(visibleClock.textContent,beforeHidden,'visibility resumes with the actual current time');
 firstCard=cards.firstElementChild;
 for(const route of ['#home','#drips']){
- location.hash=route;emitWindow('hashchange');assert.equal(intervals.size,0,route+' pauses countdowns');
- const before=visibleClock.textContent;now+=5000;run('updateCarrierClocks();');assert.equal(visibleClock.textContent,before);
+ location.hash=route;emitWindow('hashchange');assert.equal(intervals.size,1,route+' keeps the standalone statistics active');
+ const before=visibleClock.textContent;now+=5000;run('updateCarrierClocks();');assert.notEqual(visibleClock.textContent,before);
  location.hash='#collectors';emitWindow('hashchange');assert.equal(intervals.size,1);
  assert.notEqual(visibleClock.textContent,before);assert.equal(cards.firstElementChild,firstCard,'returning to collectors preserves unchanged cards');
 }

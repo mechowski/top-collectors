@@ -43,7 +43,7 @@ const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{
  if(url.pathname==='/api/shipments/pending'&&req.method==='GET'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send(await dashboards.getCarrierPending(Object.fromEntries(url.searchParams)));}
  if(url.pathname==='/api/sync/status'&&req.method==='GET'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send({...dashboards.lastStatus,rebuilding:dashboards.rebuilding,...diagnostics()});}
  if(url.pathname==='/api/sync'&&req.method==='POST'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send(await dashboards.get(await body(req),true));}
- if(url.pathname==='/api/export'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{includeProgress:false});const bytes=await exportWorkbook(result,requestSelection(input),input.scope||'selected',input.category||'summary');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition','attachment; filename="smena-report.xlsx"');return res.end(bytes);}
+ if(url.pathname==='/api/export'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{includeProgress:false});const bytes=await exportWorkbook(result,requestSelection(input),input.scope||'selected',input.category||'summary');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition','attachment; filename="butylochnitsa-report.xlsx"');return res.end(bytes);}
  if(url.pathname==='/api/health'){await db.query('SELECT 1');return send({ok:true});}
  if(url.pathname==='/api/bootstrap'&&req.method==='GET')return send({...await settings(),admin:await admin(req)});
  if(url.pathname==='/api/login'&&req.method==='POST'){
@@ -83,7 +83,7 @@ const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{
  }
  if(url.pathname.startsWith('/api/'))throw fail('Маршрут не найден',404);
  if(req.method!=='GET')throw fail('Метод не поддерживается',405);
- const filename=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!/^(?:(?:index|migrate)\.html|js\/[\w-]+\.js|css\/[\w-]+\.css|fonts\/[\w-]+\.woff2)$/.test(filename)||filename==='build.mjs')throw fail('Файл не найден',404);const asset=await assets.get(filename);res.setHeader('Content-Type',asset.type);if(!filename.endsWith('.html')){res.setHeader('Cache-Control','no-cache');res.setHeader('ETag',asset.etag);if(req.headers['if-none-match']===asset.etag){res.writeHead(304);return res.end();}}res.end(asset.file);
+ const filename=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!/^(?:index\.html|js\/[\w-]+\.js|css\/[\w-]+\.css|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.svg)$/.test(filename)||filename==='build.mjs')throw fail('Файл не найден',404);const asset=await assets.get(filename);res.setHeader('Content-Type',asset.type);if(!filename.endsWith('.html')){res.setHeader('Cache-Control','no-cache');res.setHeader('ETag',asset.etag);if(req.headers['if-none-match']===asset.etag){res.writeHead(304);return res.end();}}res.end(asset.file);
  }catch(error){if(!error.status)console.error(error);send({error:error.status?error.message:'Сервер временно недоступен'},error.status||500);}});
  server.stop=()=>clearInterval(cleanup);
  server.drain=()=>calendar.drain();

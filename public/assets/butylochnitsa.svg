@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Бутылочница — бутылка на участке сборки</title>
+  <rect width="64" height="64" rx="16" fill="#eaf0ff"/>
+  <path d="M28 9h8v5h-8z" fill="#2856cf"/>
+  <path d="M29 14v6l-6 7v13h18V27l-6-7v-6" stroke="#183461" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M24 29h16v9H24z" fill="#2856cf"/>
+  <path d="m29 33 2 2 4-4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15 40h34v10H15z" fill="#183461"/>
+  <path d="M28 40v5h8v-5" stroke="#eaf0ff" stroke-width="2"/>
+  <path d="M11 53h42" stroke="#2856cf" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="18" cy="57" r="2" fill="#183461"/><circle cx="27" cy="57" r="2" fill="#183461"/><circle cx="37" cy="57" r="2" fill="#183461"/><circle cx="46" cy="57" r="2" fill="#183461"/>
+</svg>

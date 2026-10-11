@@ -10,7 +10,7 @@ const TestDate=clock.Date;
 Object.defineProperty(elements,'hidden',{get:()=>hidden,configurable:true});
 const originalQuery=window.Element.prototype.querySelectorAll;
 window.Element.prototype.querySelectorAll=function(selector){if(selector==='.people-overall-row,.row,.wholesale-row')searchScans++;if(selector==='.row'||selector==='.wholesale-row')tableScans++;return originalQuery.call(this,selector);};
-const ctx=vm.createContext({document:elements,window,location:{hash:'#collectors'},console,Date:TestDate,localStorage:store(),sessionStorage:store(),crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,Event:window.Event,MutationObserver:window.MutationObserver,URL,URLSearchParams,Blob,queueMicrotask,
+const ctx=vm.createContext({document:elements,window,location:{hash:'#collectors',pathname:'/',search:''},history:{replaceState(a,b,url){ctx.location.hash=url.slice(url.indexOf('#'));}},console,Date:TestDate,localStorage:store(),sessionStorage:store(),crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,Event:window.Event,MutationObserver:window.MutationObserver,URL,URLSearchParams,Blob,queueMicrotask,
  setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);},setInterval:()=>1,clearInterval(){},alert:message=>{throw Error(message)},
  fetch:async(path,options={})=>{
   calls.push(path);
@@ -47,9 +47,15 @@ await run('loadAll()');assert.equal(calls.filter(path=>path==='/api/sync/status'
 const requestsBeforePause=calls.length;hidden=true;elements.dispatchEvent(new window.Event('visibilitychange'));
 assert.equal(run('state.timer'),null);await run('loadAll()');assert.equal(calls.length,requestsBeforePause);
 hidden=false;elements.dispatchEvent(new window.Event('visibilitychange'));await flush();assert.equal(calls.length,requestsBeforePause+1,'returning to a visible collector page immediately refreshes it once');
-run("location.hash='#home'");window.dispatchEvent(new window.Event('hashchange'));const onHome=calls.length;await run('loadAll()');assert.equal(calls.length,onHome);assert.equal(run('state.timer'),null);
-run("location.hash='#drips'");window.dispatchEvent(new window.Event('hashchange'));await run('loadAll()');assert.equal(calls.length,onHome,'collector polling pauses outside its module');
-run("location.hash='#collectors'");window.dispatchEvent(new window.Event('hashchange'));await flush();assert.equal(calls.length,onHome+1);
+for(const legacyRoute of ['#home','#drips']){
+ run(`location.hash='${legacyRoute}'`);window.dispatchEvent(new window.Event('hashchange'));await flush();
+ assert.equal(run('location.hash'),'#collectors');assert.equal(el('collectorsView').hidden,false);
+ assert.notEqual(run('state.timer'),null,'old module links keep statistics polling active');
+ const before=calls.filter(path=>path.startsWith('/api/dashboard?')).length;
+ await run('loadAll()');assert.equal(calls.filter(path=>path.startsWith('/api/dashboard?')).length,before+1);
+}
+assert.equal(elements.title,'Бутылочница — соревнование сборщиков');
+assert.equal(el('homeView'),null);assert.equal(el('dripsView'),null);
 
 clock.now+=61000;arrivalGate=Promise.withResolvers();arrivalFailure=true;
 payload=structuredClone(payload);payload.etag='changed';payload.dashboard.main.today.data[0].score=2;payload.dashboard.summary.today[0].total=2;payload.dashboard.summary.today[0].main.points=2;

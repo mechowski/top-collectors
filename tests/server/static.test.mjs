@@ -12,6 +12,9 @@ for(const filename of ['manrope-latin-wght-normal.woff2','manrope-cyrillic-wght-
  assert.equal(asset.file.subarray(0,4).toString(),'wOF2');
  assert.strictEqual(await assets.get(path),asset,'assets are shared between repeated requests');
 }
+const logo=await assets.get('assets/butylochnitsa.svg');
+assert.equal(logo.type,'image/svg+xml');
+assert.equal(logo.file,await readFile(new URL('../../public/assets/butylochnitsa.svg',import.meta.url),'utf8'));
 const html=await assets.get('index.html');
 assert.equal(typeof html.file,'string');
 assert(html.file.includes('js/local-client.js'));
