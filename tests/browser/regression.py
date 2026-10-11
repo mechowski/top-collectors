@@ -141,6 +141,12 @@ def main():
                             page.evaluate('document.fonts.ready')
                             check(prefix + ' Manrope loaded', page.evaluate("[...document.fonts].filter(f=>f.family==='Manrope').every(f=>f.status==='loaded')"))
                             check(prefix + ' no document overflow', page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+                            check(prefix + ' breadcrumb bar removed', page.locator('.topbar,.breadcrumb').count(), 0)
+                            check(prefix + ' theme control in header', page.locator('.site-header #themeToggle').count(), 1)
+                            check(prefix + ' notice before shipments', page.evaluate("document.querySelector('#error').parentElement.id==='dashboardTools' && Boolean(document.querySelector('#error').compareDocumentPosition(document.querySelector('.carrier-section')) & Node.DOCUMENT_POSITION_FOLLOWING)"))
+                            check(prefix + ' theme control touch size', page.locator('#themeToggle').evaluate('(el)=>el.getBoundingClientRect().width>=44 && el.getBoundingClientRect().height>=38'))
+                            if width >= 1440:
+                                check(prefix + ' centered content', page.locator('#collectorsView').evaluate('(el)=>{const r=el.getBoundingClientRect();return Math.abs(r.left-(innerWidth-r.right))<2 && r.width<=1360}'))
                             check(prefix + ' configured refresh', page.evaluate('refreshIntervalMs()'), 60000)
                             check(prefix + ' report counts absent from page',
                                   page.locator('.people-overall-head').first.inner_text().find('заказов'), -1)
@@ -311,6 +317,10 @@ def main():
                     page.wait_for_function("!state.busy && state.lastError.includes('BROWSER')")
                     check('dashboard failure retains totals', page.locator('#overallToday .overall-number').inner_text(), before)
                     check('dashboard failure visible', page.locator('#error').is_visible())
+                    check('dashboard notice sits above shipments', page.evaluate("document.querySelector('#error').getBoundingClientRect().bottom <= document.querySelector('.carrier-section').getBoundingClientRect().top"))
+                    page.locator('#error summary').click()
+                    check('dashboard notice details accessible', 'BROWSER: dashboard temporarily unavailable' in page.locator('#error').inner_text())
+                    page.locator('#error summary').click()
                     page.unroute('**/api/dashboard?**')
                     page.locator('#refreshNow').click()
                     ready(page)

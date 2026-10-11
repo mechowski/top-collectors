@@ -496,3 +496,18 @@ input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--da
 .toast{left:50%}
 @media(max-width:760px){.site-header{padding:16px 20px;gap:12px}.site-header .brand{font-size:24px;gap:10px}.brand-mark{width:46px;height:46px}.site-header .brand-sub{display:block;font-size:11px}.site-purpose{display:none}.breadcrumb-root,.breadcrumb>span:not(.breadcrumb-root){display:none}.topbar{padding:0 20px}.topbar-actions{gap:12px}}
 @media(max-width:360px){.site-header{padding:14px 16px}.site-header .brand{font-size:22px}.brand-mark{width:42px;height:42px}.topbar{padding:0 16px}.topbar time{display:none}}
+
+/* A centered statistics area with secondary notices beside shipments. */
+.site-header-actions{display:flex;align-items:center;gap:16px;flex:none}
+.site-header-actions time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.site-purpose{margin-left:auto}
+#collectorsView{max-width:1360px;margin:0 auto;padding:32px 36px}
+.dashboard-layout{grid-template-columns:minmax(0,1fr) 264px;gap:28px}
+.dashboard-tools{gap:12px}
+.dashboard-tools .error{margin:0;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.dashboard-tools .error summary{cursor:pointer;min-height:24px;line-height:1.5}
+.dashboard-tools .error p{margin:8px 0 0;font-size:12px;line-height:1.6}
+.dashboard-tools .error>p:first-child{margin:0}
+@media(max-width:1100px){.site-purpose{display:none}.dashboard-layout{grid-template-columns:minmax(0,1fr);gap:24px}.dashboard-primary{grid-row:1}.dashboard-tools{grid-row:2;position:static}#collectorsView{max-width:1040px;padding:28px}}
+@media(max-width:760px){.site-header{gap:12px}.site-header-actions{margin-left:auto}.site-header-actions time{display:none}.site-header .theme-toggle{width:44px;height:44px;min-width:44px;padding:0;font-size:0}.site-header .theme-toggle::before{font-size:20px;margin:0}#collectorsView{padding:24px 20px}.dashboard-tools .error summary{min-height:28px}}
+@media(max-width:360px){#collectorsView{padding:20px 16px}}

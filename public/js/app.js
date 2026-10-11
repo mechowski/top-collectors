@@ -716,8 +716,8 @@ async function loadAll() {
     dashboard.overall=buildOverallStats(dashboard.main,dashboard.wholesale,dashboard.fbs);renderOverallStats(dashboard.overall);
     state.lastError=errors.join(' ');
     if(!errors.length&&(Object.keys(dashboard.main).length||Object.keys(dashboard.wholesale).length)){state.lastLoadedAt=Date.now();saveDashboardData(dashboard);}
-    $('error').style.display=errors.length?'block':'none';$('error').innerHTML=errors.length?'<details><summary>Есть проблемы с данными · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>':'';
-  }catch(error){state.lastError='Обновить не удалось: '+error.message;$('error').style.display='block';$('error').innerHTML='<details><summary>Обновить не удалось · Подробнее</summary><p>'+esc(state.lastError)+'</p></details>';}
+    $('error').style.display=errors.length?'block':'none';$('error').innerHTML=errors.length?'<details><summary>Есть проблемы с данными</summary><p>'+esc(state.lastError)+'</p></details>':'';
+  }catch(error){state.lastError='Обновить не удалось: '+error.message;$('error').style.display='block';$('error').innerHTML='<details><summary>Обновить не удалось</summary><p>'+esc(state.lastError)+'</p></details>';}
   finally{state.busy=false;state.requestType=null;notifyDashboardUpdated(true);if(state.reloadRequested){state.reloadRequested=false;queueMicrotask(loadAll);}else scheduleRefresh();}
 }
 
