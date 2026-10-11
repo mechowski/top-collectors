@@ -1,4 +1,4 @@
-const SHEET_CACHE_PREFIX = 'topCollectorsSheetCacheV2:';
+const SHEET_CACHE_PREFIX = 'topCollectorsSheetCacheV3:';
 const SHEET_CACHE_TTL = 6 * 60 * 60 * 1000;
 const WHOLESALE_CACHE_TTL = 60 * 1000;
 

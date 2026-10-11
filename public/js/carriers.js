@@ -45,12 +45,12 @@ function calculateCarrierProgress(sheet, config = {}, includePending = false) {
   });
   return {stats,pending};
 }
-function updateCarrierData(sheet, config) {
+function updateCarrierData(sheet, config, failure) {
   carrierState.date=carrierToday();carrierState.source=config?.sheetUrl||'';
   carrierState.stats=null;
   Object.assign(carrierPendingState,{date:carrierState.date,source:carrierState.source,orders:{},stale:Boolean(sheet?.stale),updatedAt:Date.now()});
   try{
-    if(!sheet)throw new Error(config?.sheetUrl?'Лист за сегодня недоступен.':'Подключите таблицу сборки ИМ.');
+    if(!sheet)throw new Error(config?.sheetUrl?(failure?.message||`Лист за ${carrierState.date} недоступен.`):'Подключите таблицу сборки ИМ.');
     const progress=calculateCarrierProgress(sheet,config,true);
     carrierState.stats=progress.stats;carrierPendingState.orders=progress.pending;carrierState.error='';
   }catch(e){carrierState.error=e.message;}

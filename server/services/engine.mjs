@@ -56,7 +56,7 @@ export async function shipments(settings,reader,options={}) {
  return JSON.parse(JSON.stringify(await vm.runInContext(`(async()=>{
   const errors=[];
   await Promise.all([
-   (async()=>{if(!state.config.sheetUrl)return;try{const sheet=await fetchSheet(carrierToday());updateCarrierData(sheet,state.config);if(sheet.stale)errors.push('Отгрузки ИМ: устаревшие данные из кэша');}catch(error){updateCarrierData(null,state.config);errors.push('Отгрузки ИМ: '+error.message);}})(),
+   (async()=>{if(!state.config.sheetUrl)return;try{const sheet=await fetchSheet(carrierToday());updateCarrierData(sheet,state.config);if(sheet.stale)errors.push('Отгрузки ИМ: устаревшие данные из кэша');}catch(error){updateCarrierData(null,state.config,error);errors.push('Отгрузки ИМ: '+error.message);}})(),
    (async()=>{
     if(!state.config.wholesaleSheetUrl)return;
     const today=moscowDate(),target=nextWorkday(today),sources=[today,target].map(date=>({name:'Путевой лист '+MONTH_NAMES[date.getMonth()],year:date.getFullYear()}));

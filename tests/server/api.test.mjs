@@ -11,6 +11,7 @@ import {GoogleSheets,sheetId} from '../../server/sources/google-sheets.mjs';
 import {DashboardService} from '../../server/services/service.mjs';
 import {EnginePool} from '../../server/services/engine-pool.mjs';
 import {ExportCache} from '../../server/services/export-cache.mjs';
+import {withSheetCatalog} from './sheet-fixture.mjs';
 const real=Boolean(process.env.TEST_DATABASE_URL),pg=real?new Pool({connectionString:process.env.TEST_DATABASE_URL}):new PGlite();let failPublish=false;
 async function query(target,sql,args){
  if(failPublish&&sql.startsWith('INSERT INTO period_results'))throw Error('simulated transaction failure');
@@ -24,7 +25,9 @@ await db.query('UPDATE settings SET value=$1 WHERE id=1',[JSON.stringify({config
 const settings=async()=>(await db.query('SELECT value FROM settings WHERE id=1')).rows[0].value;
 let requests=0,missing=false,extra=false;
 const body='ФИО Сборщика,Статус,Помол,Доставка,Код\nАнна,Собран,,Яндекс,A1';
-const source=new GoogleSheets(new Snapshots(db),{fetcher:async url=>{requests++;const absent=missing&&url.searchParams.get('sheet')==='05.10.2026';return new Response(absent?'missing':body+(extra?'\nАнна,Собран,,Яндекс,A2':''),{status:absent?404:200})}});
+const today=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow'}).format(new Date()).replaceAll('/','.');
+const catalogNames=[...new Set([today,...[9,10].flatMap(month=>Array.from({length:30},(_,i)=>`${String(i+1).padStart(2,'0')}.${String(month).padStart(2,'0')}.2026`))])];
+const source=new GoogleSheets(new Snapshots(db),{fetcher:withSheetCatalog(async(_url,_options,name)=>{requests++;const absent=missing&&name==='05.10.2026';return new Response(absent?'missing':body+(extra?'\nАнна,Собран,,Яндекс,A2':''),{status:absent?404:200})},catalogNames)});
 const pool=new EnginePool({size:1});
 const exports=new ExportCache(db,pool.workbook);await exports.initialize();
 const service=new DashboardService(db,settings,(url,sheet,query,year,options)=>source.read(sheetId(url),sheet,query,{year,...options}),{engine:pool.calculate,progress:pool.shipments});await service.initialize();

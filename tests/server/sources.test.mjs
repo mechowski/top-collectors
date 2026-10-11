@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import {GoogleSheets} from '../../server/sources/google-sheets.mjs';
 import {concurrencyLimit} from '../../server/services/limit.mjs';
 import {calculate,requestSelection} from '../../server/services/engine.mjs';
+import {withSheetCatalog} from './sheet-fixture.mjs';
+const catalogNames=['Шаблон сборки ','05.10.2026','08.10.2026','Путевой лист Сентябрь','Путевой лист Ноябрь','Путевой лист Октябрь','Путевой лист Август','Путевой лист Январь','draft sheet','invalid date','probe'];
+const fixture=fetcher=>withSheetCatalog(fetcher,catalogNames);
 const rows=new Map();
 const snapshots={async get(key){return rows.get(key)},async save(key,body,status=200){rows.set(key,{body,status,fetched_at:new Date()})}};
 let status=200,reads=0;
-const google=new GoogleSheets(snapshots,{fetcher:async()=>{reads++;return new Response(status===200?'ФИО Сборщика,Статус,Помол,Код\nАнна,Собран,,A1':'missing',{status})}});
+const google=new GoogleSheets(snapshots,{fetcher:fixture(async()=>{reads++;return new Response(status===200?'ФИО Сборщика,Статус,Помол,Код\nАнна,Собран,,A1':'missing',{status})})});
 await google.read('test','05.10.2026','',{year:2026});
 const normal=google.read('test','05.10.2026','',{year:2026});
 await Promise.all([normal,google.read('test','05.10.2026','',{year:2026,force:true}),google.read('test','05.10.2026','',{year:2026,force:true})]);
@@ -32,26 +35,26 @@ await calculate({config:{sheetUrl:'im',nameCol:'0',statusCol:'1',grindCol:'2'},w
 assert(mainYears.some(([name,year])=>name==='01.01.2026'&&year===2026),'IM source year follows the dated sheet across December/January');
 let minuteNow=new Date('2026-10-08T09:00:00Z'),minuteCalls=0;
 const minuteRows=new Map(),minuteStore={async get(key){return minuteRows.get(key)},async save(key,body,status=200){minuteRows.set(key,{body,status,fetched_at:new Date(minuteNow)})}};
-const minuteSource=new GoogleSheets(minuteStore,{clock:()=>minuteNow,fetcher:async()=>{minuteCalls++;return new Response('ФИО,Статус\nАнна,Собран')}});
+const minuteSource=new GoogleSheets(minuteStore,{clock:()=>minuteNow,fetcher:fixture(async()=>{minuteCalls++;return new Response('ФИО,Статус\nАнна,Собран')})});
 await minuteSource.read('test','08.10.2026');minuteNow=new Date(+minuteNow+59000);await minuteSource.read('test','08.10.2026');assert.equal(minuteCalls,1);
 minuteNow=new Date(+minuteNow+1001);await minuteSource.read('test','08.10.2026');assert.equal(minuteCalls,2,'today source refreshes once per minute');
 // The next shipment month remains live across month/year and weekend boundaries.
 for(const [clockValue,name,year] of [['2026-09-30T09:00:00Z','Путевой лист Октябрь',2026],['2026-07-31T09:00:00Z','Путевой лист Август',2026],['2026-12-31T09:00:00Z','Путевой лист Январь',2027]]){
  let now=new Date(clockValue),calls=0,assembled=false;
  const rows=new Map(),store={async get(key){return rows.get(key)},async save(key,body,status=200){rows.set(key,{body,status,fetched_at:new Date(now)})}};
- const source=new GoogleSheets(store,{clock:()=>now,fetcher:async()=>{calls++;return new Response(`ФИО,Статус\n01.01.${year},\nАнна,${assembled?'Собран':'Ждем'}`)}});
+ const source=new GoogleSheets(store,{clock:()=>now,fetcher:fixture(async()=>{calls++;return new Response(`ФИО,Статус\n01.01.${year},\nАнна,${assembled?'Собран':'Ждем'}`)})});
  await source.read('test',name,'',{year});assembled=true;now=new Date(+now+59000);assert((await source.read('test',name,'',{year})).body.includes('Ждем'));assert.equal(calls,1);
  now=new Date(+now+1001);assert((await source.read('test',name,'',{year})).body.includes('Собран'));assert.equal(calls,2,name+' refreshes within one minute for '+year);
 }
 let historicalNow=new Date('2026-09-30T09:00:00Z'),historicalCalls=0;
 const historicalRows=new Map(),historicalStore={async get(key){return historicalRows.get(key)},async save(key,body,status=200){historicalRows.set(key,{body,status,fetched_at:new Date(historicalNow)})}};
-const historicalSource=new GoogleSheets(historicalStore,{clock:()=>historicalNow,fetcher:async(url)=>{historicalCalls++;return new Response(`ФИО,Статус\n01.01.${url.searchParams.get('sheet').endsWith('Сентябрь')?2025:2026},\nАнна,Собран`)}});
+const historicalSource=new GoogleSheets(historicalStore,{clock:()=>historicalNow,fetcher:fixture(async(_url,_options,name)=>{historicalCalls++;return new Response(`ФИО,Статус\n01.01.${name.endsWith('Сентябрь')?2025:2026},\nАнна,Собран`)})});
 await historicalSource.read('test','Путевой лист Сентябрь','',{year:2025});await historicalSource.read('test','Путевой лист Ноябрь','',{year:2026});historicalNow=new Date(+historicalNow+61000);
 await historicalSource.read('test','Путевой лист Сентябрь','',{year:2025});await historicalSource.read('test','Путевой лист Ноябрь','',{year:2026});assert.equal(historicalCalls,2,'historical years and inactive future months do not gain the active TTL');
 // Arbitrary queries, probes and nonexistent dates cannot accumulate database rows.
 let transientNow=new Date('2026-10-08T09:00:00Z'),transientCalls=0,probeStatus=200;
 const durable=new Map(),durableStore={async get(key){return durable.get(key)},async save(key,body,status=200){durable.set(key,{body,status,fetched_at:new Date(transientNow)})}};
-const transientSource=new GoogleSheets(durableStore,{clock:()=>transientNow,transientMaxEntries:3,transientBytes:512,fetcher:async()=>{transientCalls++;return new Response(probeStatus===200?'ФИО,Статус\nАнна,Собран':'missing',{status:probeStatus})}});
+const transientSource=new GoogleSheets(durableStore,{clock:()=>transientNow,transientMaxEntries:3,transientBytes:512,fetcher:fixture(async()=>{transientCalls++;return new Response(probeStatus===200?'ФИО,Статус\nАнна,Собран':'missing',{status:probeStatus})})});
 await transientSource.read('test','05.10.2026');assert.equal(durable.size,1,'original raw sheets remain durable');
 await transientSource.read('test','05.10.2026','select A');await transientSource.read('test','05.10.2026','select A');assert.equal(transientCalls,2,'repeated queries reuse bounded memory');assert.equal(durable.size,1);
 for(let index=0;index<20;index++)await transientSource.read('test','05.10.2026','select A where A='+index);
@@ -61,5 +64,5 @@ const original=await transientSource.read('test','05.10.2026');await transientSo
 probeStatus=404;await assert.rejects(transientSource.read('test','invalid date'),{status:404});const beforeRetry=transientCalls;await assert.rejects(transientSource.read('test','invalid date'),{status:404});assert.equal(transientCalls,beforeRetry);assert.equal(durable.size,1,'negative raw reads cannot create durable snapshots');
 transientNow=new Date(+transientNow+60001);await assert.rejects(transientSource.read('test','invalid date'),{status:404});assert.equal(transientCalls,beforeRetry+1,'negative cache expires after one minute');
 for(const options of [{transientMaxEntries:-1},{transientBytes:NaN},{transientMaxEntries:0.5}])assert.throws(()=>new GoogleSheets(durableStore,options),RangeError);
-const uncached=new GoogleSheets(durableStore,{transientBytes:0,fetcher:async()=>{transientCalls++;return new Response('fixture')}});const beforeUncached=transientCalls;await uncached.read('test','probe','select A');await uncached.read('test','probe','select A');assert.equal(transientCalls,beforeUncached+2,'disabled or oversized transient cache still returns successful data');
+const uncached=new GoogleSheets(durableStore,{transientBytes:0,fetcher:fixture(async()=>{transientCalls++;return new Response('fixture')})});const beforeUncached=transientCalls;await uncached.read('test','probe','select A');await uncached.read('test','probe','select A');assert.equal(transientCalls,beforeUncached+2,'disabled or oversized transient cache still returns successful data');
 console.log('PASS: imported-sheet recovery, forced follow-ups, bounded ephemeral probes/queries/negative cache, queue capacity, live shipment month/year TTL and preserved historical originals');
