@@ -216,6 +216,22 @@ input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outl
 .calendar-cell:disabled, [data-theme='dark'] .calendar-cell:disabled { background: transparent; color: var(--muted); opacity: .4; }
 .calendar-navigation strong { font-size: 13px; }
 .modal, .people-detail-modal { background: #0a101c90; backdrop-filter: blur(5px); }
+.dashboard-tools .carrier-pending { display: block; min-height: 44px; margin-top: 10px; padding: 8px 10px; font-size: 12px; }
+.carrier-pending-dialog { width: min(680px, 100%); }
+.carrier-pending-dialog .modal-header { gap: 12px; align-items: flex-start; }
+.carrier-pending-dialog .modal-header h2 { font-size: 21px; overflow-wrap: anywhere; }
+.carrier-pending-dialog .close { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+.carrier-pending-order { padding: 16px; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); overflow-wrap: anywhere; }
+.carrier-pending-order h3 { margin: 0; font-size: 16px; }
+.carrier-pending-row-count { margin: 6px 0 12px; color: var(--muted); font-size: 13px; }
+.carrier-pending-order ul { list-style: none; margin: 0; padding: 0; }
+.carrier-pending-order li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 8px 0; font-size: 14px; }
+.carrier-pending-order li + li { border-top: 1px solid var(--line); }
+.carrier-pending-status { color: var(--muted); }
+.carrier-pending-pages { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 20px; font-size: 13px; }
+.carrier-pending-pages[hidden] { display: none; }
+.carrier-pending-pages button { min-height: 44px; }
+@media (max-width: 420px) { .carrier-pending-order li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .modal-card, .people-detail-card, [data-theme='dark'] .modal-card, [data-theme='dark'] .people-detail-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 30px 100px #0003; }
 .modal-header h2, .people-detail-name { font-size: 24px; font-weight: 750; letter-spacing: -.7px; }
 .modal .close, .people-detail-close, [data-theme='dark'] .modal .close, [data-theme='dark'] .people-detail-close { background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line); border-radius: 9px; }

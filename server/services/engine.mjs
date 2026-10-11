@@ -75,6 +75,6 @@ export async function shipments(settings,reader,options={}) {
     }
    })()
   ]);
-  return {carriers:carrierState,wholesaleProgress:wholesaleProgressState,errors};
+  return {carriers:carrierState,wholesaleProgress:wholesaleProgressState,pendingCarriers:carrierPendingState,errors};
  })()`,ctx)));
 }

@@ -28,6 +28,10 @@ function bootstrapServer(){
 refreshIntervalMs=()=>Math.max(60,Number(state.config.refreshSec)||60)*1000;
 const fetchCalendarMonth=(year,month,type)=>localApi('/api/calendar?'+new URLSearchParams({year,month,type}));
 isAdmin=()=>serverAdmin;
+fetchCarrierPendingPage=async(carrier,offset=0)=>{
+ try{return await localApi('/api/shipments/pending?'+new URLSearchParams({carrier,offset:String(offset)}));}
+ catch(error){if(error.status===401){serverAdmin=false;renderCarriers();}throw error;}
+};
 fetchCsv=async(url,sheet,query='',options={})=>{const response=await fetch('/api/csv?'+new URLSearchParams({url,sheet,query,year:String(options.year??selectedPeriod.anchor.getFullYear())}));if(!response.ok){const data=await response.json();const error=new Error(data.error);error.status=response.status;throw error;}const key=JSON.stringify([url,sheet]);if(response.headers.get('X-Smena-Stale'))localStaleSheets.add(key);else localStaleSheets.delete(key);return response.text();};
 const localFetchSheet=fetchSheet,localFetchWholesale=fetchWholesaleSheet;
 fetchSheet=async(name,options)=>{const result=await localFetchSheet(name,options);return localStaleSheets.has(JSON.stringify([state.config.sheetUrl,name]))?{...result,stale:true}:result;};

@@ -138,6 +138,17 @@ export class DashboardService {
   });
  }
  usable(cached){return cached&&cached.result.reportOrders?.version===REPORT_ORDERS_VERSION&&!cached.result.errors.length;}
+ async getCarrierPending({carrier,offset='0'}={}) {
+  const names={yandex:'Яндекс',integral:'integral',cdek:'СДЭК',pickup:'Самовывоз'};
+  if(!Object.hasOwn(names,carrier))throw Object.assign(Error('Неизвестный перевозчик'),{status:400});
+  if(!/^\d+$/.test(String(offset))||!Number.isSafeInteger(Number(offset)))throw Object.assign(Error('Неверная страница заказов'),{status:400});
+  const settings=await this.readSettings(),progress=await this.getProgress(settings,revision(settings),false);
+  const pending=progress.pendingCarriers,orders=pending?.orders?.[carrier]||[],start=Number(offset);
+  const warnings=pending?.stale?['Показана последняя сохранённая копия: Google Таблица временно недоступна.']:[];
+  return {date:progress.carriers.date,updatedAt:pending?.updatedAt??null,carrier:{id:carrier,name:names[carrier]},total:orders.length,offset:start,limit:50,
+   orders:orders.slice(start,start+50).map(order=>({code:order.code,rowCount:order.rows.length,rows:order.rows.slice(0,100)})),
+   error:progress.carriers.error||(!pending?'Список заказов временно недоступен.':''),warnings};
+ }
  rememberPeriodFailure(key,errors){this.periodFailures.delete(key);if(errors.length)this.periodFailures.set(key,[...new Set(errors)]);while(this.periodFailures.size>64)this.periodFailures.delete(this.periodFailures.keys().next().value);}
  async build(key,version,settings,selection,force) {
   const cached=(await this.db.query('SELECT result,updated_at FROM period_results WHERE key=$1',[key])).rows[0];

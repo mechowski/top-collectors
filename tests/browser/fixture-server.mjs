@@ -1,6 +1,7 @@
 // Real HTTP router and calculations, isolated from Google and production databases.
 import {createApp} from '../../server/app.mjs';
-import {calculate,requestSelection} from '../../server/services/engine.mjs';
+import {calculate,requestSelection,shipments} from '../../server/services/engine.mjs';
+import {DashboardService} from '../../server/services/service.mjs';
 import {scryptSync} from 'node:crypto';
 
 const NativeDate=Date,fixedNow=NativeDate.parse('2026-10-05T12:00:00Z');
@@ -14,12 +15,25 @@ const settings={
  weights:{multipliers:{кофе:2},columnIndex:3,columnHeader:'Раздел'}
 };
 const names=['Анна Иванова','Борис Петров','Александр Александрович Константинопольский','Елена Смирнова','Дмитрий Соколов','Мария Кузнецова'];
+// Extra synthetic cases are opt-in so existing ranking fixtures stay unchanged.
+const pendingCases=process.argv.includes('--pending-cases');
+const pendingRows=[
+ [names[0],'','','Кофе','яндекс','BLOCKED-EMPTY'],
+ ['','Ждем','','Кофе','яндекс','UNASSIGNED'],
+ [names[0],'Собран','','Кофе','яндекс','PARTIAL'],
+ [names[1],'Ждем','','Кофе','яндекс','PARTIAL'],
+ [names[0],'Собран','','Кофе','яндекс','FULLY-READY'],
+ [names[1],'Собран','','Кофе','яндекс','FULLY-READY'],
+ [names[0],'Собран','','Кофе','самовывоз','PICKUP-READY'],
+ [names[0],'','','Кофе','яндекс','<b>ESCAPE</b>'],
+ ...Array.from({length:51},(_,index)=>[names[1],'Ждем','','Кофе','яндекс','PAGE-'+String(index+1).padStart(3,'0')])
+].map(row=>row.join(',')).join('\n');
 const main=date=>'ФИО Сборщика,Статус,Помол,Раздел,Доставка,Код\n'+names.flatMap((name,i)=>
  Array.from({length:8-i},(_,j)=>[
   i===0&&date!=='05.10.2026'?' АННА  ИВАНОВА ':name,j%3?'Собран':'Ждем',j%2?'Да':'','Кофе',
   ['яндекс','integral','сдэк'][i%3],date+'-'+i+'-'+Math.floor(j/2)
  ].join(','))
-).join('\n');
+).join('\n')+(pendingCases&&date==='05.10.2026'?'\n'+pendingRows:'');
 const way='ФИО,Кол-во шт в заказе,Статус,Тип,Код\n'+Array.from({length:31},(_,d)=>
  String(d+1).padStart(2,'0')+'.10.2026,,,,\n'+names.map((name,i)=>[
   name,50-i*5,i%2?'Ждем':'Собран',i===2?'ЯНДЕКС ФБС':'Опт','WAY-'+d+'-'+i
@@ -38,8 +52,20 @@ async function getResult(selection){
  }
  return results.get(key);
 }
-const db={async query(sql){
- if(!/^SELECT|^DELETE FROM sessions/i.test(sql))throw Error('Fixture DB blocks writes: '+sql);
+const sessions=new Map();
+const db={async query(sql,values=[]){
+ if(sql==="INSERT INTO sessions VALUES($1,now()+interval '12 hours')"){
+  sessions.set(values[0],Date.now()+12*60*60*1000);return {rows:[],rowCount:1};
+ }
+ if(sql==='SELECT 1 FROM sessions WHERE hash=$1 AND expires>now()'){
+  const exists=(sessions.get(values[0])||0)>Date.now();return {rows:exists?[{'?column?':1}]:[],rowCount:Number(exists)};
+ }
+ if(sql==='DELETE FROM sessions WHERE hash=$1')return {rows:[],rowCount:Number(sessions.delete(values[0]))};
+ if(sql==='DELETE FROM sessions WHERE expires<now()'){
+  let deleted=0;for(const [hash,expiry] of sessions)if(expiry<Date.now()){sessions.delete(hash);deleted++;}
+  return {rows:[],rowCount:deleted};
+ }
+ if(!/^SELECT\b/i.test(sql))throw Error('Fixture DB blocks writes: '+sql);
  return {rows:[],rowCount:0};
 }};
 const calendar={async get(input){
@@ -49,7 +75,11 @@ const calendar={async get(input){
  );
  return {main:dates,waybill:dates,time:Date.now(),uncertain:false};
 },async drain(){}};
-const dashboards={get(input){return getResult(requestSelection(input));},lastStatus:{finishedAt:Date.now()},rebuilding:false};
+let progress;
+const pendingService={readSettings:async()=>settings,getProgress:()=>progress||(progress=shipments(settings,reader))};
+const dashboards={get(input){return getResult(requestSelection(input));},
+ getCarrierPending(input){return DashboardService.prototype.getCarrierPending.call(pendingService,input);},
+ lastStatus:{finishedAt:Date.now()},rebuilding:false};
 const server=createApp({db,dashboards,csv:reader,settings:async()=>settings,origin:'http://127.0.0.1:'+port,
  adminHash:'browser-fixture:'+scryptSync('unused-browser-fixture','browser-fixture',64).toString('hex'),calendar});
 await getResult(requestSelection({live:true}));

@@ -34,12 +34,13 @@ async function body(req){
 async function admin(req){const cookie=(req.headers.cookie||'').match(/(?:^|;\s*)smena_session=([a-zA-Z0-9_-]+)/);if(!cookie)return false;return (await db.query('SELECT 1 FROM sessions WHERE hash=$1 AND expires>now()',[digest(cookie[1])])).rowCount>0;}
 const server=http.createServer(async(req,res)=>{const send=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin);
  if(req.method!=='GET'&&req.headers.origin!==origin)throw fail('Недопустимый источник запроса',403);
- if(req.method==='GET'&&['/api/dashboard','/api/calendar','/api/export','/api/csv'].includes(url.pathname)){
+ if(req.method==='GET'&&['/api/dashboard','/api/calendar','/api/export','/api/csv','/api/shipments/pending'].includes(url.pathname)){
   const retry=readClients.consume(clientAddress(req,isTrustedProxy))||readGlobal.consume('read');
   if(retry){res.setHeader('Retry-After',String(retry));throw fail('Слишком много запросов к данным. Попробуйте позже',429);}
  }
  if(url.pathname==='/api/dashboard'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{background:true});if(input.etag===result.etag&&!result.stale&&!result.errors.length)return send({unchanged:true,updatedAt:result.updatedAt});return send(result);}
  if(url.pathname==='/api/calendar'&&req.method==='GET')return send(await calendar.get(Object.fromEntries(url.searchParams)));
+ if(url.pathname==='/api/shipments/pending'&&req.method==='GET'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send(await dashboards.getCarrierPending(Object.fromEntries(url.searchParams)));}
  if(url.pathname==='/api/sync/status'&&req.method==='GET'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send({...dashboards.lastStatus,rebuilding:dashboards.rebuilding,...diagnostics()});}
  if(url.pathname==='/api/sync'&&req.method==='POST'){if(!await admin(req))throw fail('Требуется вход администратора',401);return send(await dashboards.get(await body(req),true));}
  if(url.pathname==='/api/export'&&req.method==='GET'){const input=Object.fromEntries(url.searchParams);const result=await dashboards.get(input,false,{includeProgress:false});const bytes=await exportWorkbook(result,requestSelection(input),input.scope||'selected',input.category||'summary');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition','attachment; filename="smena-report.xlsx"');return res.end(bytes);}

@@ -1,6 +1,8 @@
 const CARRIERS = [{id:'yandex',name:'Яндекс',hour:16,value:'яндекс'},{id:'integral',name:'integral',hour:18,value:'integral'},{id:'cdek',name:'СДЭК',value:'сдек'},{id:'pickup',name:'Самовывоз',value:'самовывоз'}];
 const wholesaleProgressState={date:null,stats:null,error:'Подключите путевой лист.'};
 const carrierState = {date:null,stats:null,error:'Подключите таблицу сборки ИМ.',source:''};
+// Order details stay separate from the public readiness statistics.
+const carrierPendingState = {date:null,source:'',orders:{},stale:false,updatedAt:null};
 const carrierRenderSignatures=new WeakMap(),wholesaleRenderSignatures=new WeakMap(),carrierClockSignatures=new WeakMap();
 let carrierClockTimer=null,carrierRenderedDay=null;
 function carrierToday(now = new Date()) {
@@ -9,6 +11,9 @@ function carrierToday(now = new Date()) {
 }
 function carrierHeader(value) { return String(value??'').trim().toLowerCase().replace(/\*/g,'').replace(/ё/g,'е').replace(/\s+/g,' '); }
 function calculateCarriers(sheet, config = {}) {
+  return calculateCarrierProgress(sheet,config).stats;
+}
+function calculateCarrierProgress(sheet, config = {}, includePending = false) {
   const headers=sheet?.headers||[];
   const delivery=headers.findIndex(h=>carrierHeader(h)==='доставка');
   const code=headers.findIndex(h=>carrierHeader(h)==='код');
@@ -16,7 +21,12 @@ function calculateCarriers(sheet, config = {}) {
   const detectedStatus=headers.findIndex(h=>carrierHeader(h)==='статус');
   const status=detectedStatus>=0?detectedStatus:configured;
   if(delivery<0||code<0||status<0) throw new Error('Не найдены столбцы «Доставка», «Код» или «Статус».');
-  return CARRIERS.map(carrier=>{
+  let collector=-1;
+  if(includePending){
+    try{collector=mappedColumn(headers,config.nameCol,config.columnHeaders,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);}catch{}
+  }
+  const pending={};
+  const stats=CARRIERS.map(carrier=>{
     const orders=new Map();
     for(const row of sheet.rows||[]){
       const deliveryValue=carrierHeader(row[delivery]);
@@ -24,18 +34,25 @@ function calculateCarriers(sheet, config = {}) {
       const key=String(row[code]??'').trim();
       if(!key||carrierHeader(key)==='код')continue;
       const assembled=carrierHeader(row[status])==='собран';
-      orders.set(key,(orders.has(key)?orders.get(key):true)&&assembled);
+      const order=orders.get(key)||{assembled:true,rows:[]};
+      order.assembled=order.assembled&&assembled;
+      if(includePending&&!assembled)order.rows.push({status:String(row[status]??'').trim(),collector:collector>=0?String(row[collector]??'').trim():''});
+      orders.set(key,order);
     }
-    const total=orders.size, assembled=[...orders.values()].filter(Boolean).length;
+    const total=orders.size, assembled=[...orders.values()].filter(order=>order.assembled).length;
+    if(includePending)pending[carrier.id]=[...orders].filter(([,order])=>!order.assembled).map(([code,order])=>({code,rows:order.rows}));
     return {...carrier,total,assembled,percent:total?Math.round(100*assembled/total):0};
   });
+  return {stats,pending};
 }
 function updateCarrierData(sheet, config) {
   carrierState.date=carrierToday();carrierState.source=config?.sheetUrl||'';
   carrierState.stats=null;
+  Object.assign(carrierPendingState,{date:carrierState.date,source:carrierState.source,orders:{},stale:Boolean(sheet?.stale),updatedAt:Date.now()});
   try{
     if(!sheet)throw new Error(config?.sheetUrl?'Лист за сегодня недоступен.':'Подключите таблицу сборки ИМ.');
-    carrierState.stats=calculateCarriers(sheet,config);carrierState.error='';
+    const progress=calculateCarrierProgress(sheet,config,true);
+    carrierState.stats=progress.stats;carrierPendingState.orders=progress.pending;carrierState.error='';
   }catch(e){carrierState.error=e.message;}
   renderCarriers();
 }
@@ -52,6 +69,7 @@ function carrierCountdown(carrier, now=new Date()){
 }
 function renderCarriers(){
   if(typeof document==='undefined'||!document.getElementById)return;
+  if(typeof syncCarrierPending==='function')syncCarrierPending();
   const root=document.getElementById('carrierCards');
   if(!root)return;
   const today=carrierToday(),fresh=carrierState.date===today;
@@ -68,7 +86,10 @@ function renderCarriers(){
   root.innerHTML=stats?stats.map(c=>`<article class="carrier-card ${c.total&&c.percent===100?'is-complete':''}"><div class="carrier-title"><h3>${c.name}</h3><strong>${c.total?`${c.percent}%`:'—'}</strong></div><div class="carrier-track" role="progressbar" aria-label="Сборка ${c.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}" aria-valuetext="${c.total?`${c.assembled} из ${c.total} заказов собраны`:'Сегодня нет заказов'}"><span style="width:${c.percent}%"></span></div><p>${c.total?`Собрано ${c.assembled} из ${c.total} заказов`:'Сегодня нет заказов'}</p>${c.hour?`<div class="carrier-timer" data-carrier-clock="${c.id}"></div><small>Контрольное время: ${c.hour}:00 МСК</small>`:''}</article>`).join(''):`<div class="empty">${esc(fresh?carrierState.error:'Ожидание данных за новый день.')}</div>`;
   if (stats && admin) {
     root.querySelectorAll('.carrier-card').forEach((card,index)=>{
-      const c=stats[index];if(!c.hour)return;const arrived=carrierArrival(c),button=document.createElement('button');
+      const c=stats[index],pendingButton=document.createElement('button');
+      pendingButton.type='button';pendingButton.className='secondary carrier-pending';pendingButton.textContent='Несобранные заказы';pendingButton.setAttribute('aria-label',`Несобранные заказы: ${c.name}`);pendingButton.setAttribute('aria-haspopup','dialog');
+      pendingButton.onclick=()=>{if(isAdmin()&&typeof openCarrierPending==='function')openCarrierPending(c.id);};card.append(pendingButton);
+      if(!c.hour)return;const arrived=carrierArrival(c),button=document.createElement('button');
       button.type='button';button.className='secondary carrier-arrival';button.textContent=arrived?'Отменить отметку':'Машина приехала';button.disabled=!c.total&&!arrived;
       button.onclick=()=>{
         if(!isAdmin())return;
