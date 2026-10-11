@@ -1,8 +1,10 @@
 .git
 .env
+.admin-password
 node_modules
 dist
 backups
+releases
 *.test.cjs
 
 tests
