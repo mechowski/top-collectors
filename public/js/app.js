@@ -669,7 +669,7 @@ async function loadWholesaleSection() {
   return result;
 }
 
-function collectorsVisible(){return !document.hidden&&(typeof location==='undefined'||!['#home','#drips'].includes(location.hash));}
+function collectorsVisible(){return !document.hidden;}
 function refreshIntervalMs(){return (Number(state.config.refreshSec)||60)*1000;}
 let refreshStarted=false,refreshWasVisible=collectorsVisible();
 function scheduleRefresh(){

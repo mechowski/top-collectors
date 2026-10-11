@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <title>Бутылочница — бутылка в коробке сборки</title>
+  <g stroke="#353834" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M33 8C33 6 47 6 47 8V14H33V8Z"/>
+    <path d="M35 15V23C35 26 27 29 27 35V41M45 15V23C45 26 53 29 53 35V41"/>
+    <path d="M35 35L39 39L46 32"/>
+    <path d="M15 39L40 48L65 39"/>
+    <path d="M15 39L7 49L30 58L40 48L50 58L73 49L65 39"/>
+    <path d="M15 56V65C15 68 18 69 21 70L37 76C39 77 41 77 43 76L59 70C62 69 65 68 65 65V56M40 57V75"/>
+    <path d="M62 21L68 18M60 12L63 7" stroke-width="4"/>
+  </g>
+</svg>

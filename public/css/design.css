@@ -484,3 +484,15 @@ input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--da
     min-width: 668px;
   }
 }
+
+/* Standalone assembly statistics site. */
+.site-header{display:flex;align-items:center;justify-content:space-between;gap:24px;max-width:1600px;margin:0 auto;padding:24px 40px;border-bottom:1px solid var(--line)}
+.site-header .brand{display:flex;align-items:center;gap:14px;margin:0;color:var(--ink);font-size:28px;letter-spacing:-.8px;line-height:1.15}
+.brand-mark{width:56px;height:56px;flex:none;object-fit:contain}
+[data-theme="dark"] .brand-mark{filter:brightness(0) invert(1)}
+.site-header .brand-sub{display:block;color:var(--muted);font-size:12px;font-weight:500;letter-spacing:0;margin-top:6px}
+.site-purpose{font-size:13px;color:var(--muted);margin:0;text-align:right}
+.portal-shell{margin-left:0;max-width:1600px;margin-right:auto;margin-left:auto}
+.toast{left:50%}
+@media(max-width:760px){.site-header{padding:16px 20px;gap:12px}.site-header .brand{font-size:24px;gap:10px}.brand-mark{width:46px;height:46px}.site-header .brand-sub{display:block;font-size:11px}.site-purpose{display:none}.breadcrumb-root,.breadcrumb>span:not(.breadcrumb-root){display:none}.topbar{padding:0 20px}.topbar-actions{gap:12px}}
+@media(max-width:360px){.site-header{padding:14px 16px}.site-header .brand{font-size:22px}.brand-mark{width:42px;height:42px}.topbar{padding:0 16px}.topbar time{display:none}}
