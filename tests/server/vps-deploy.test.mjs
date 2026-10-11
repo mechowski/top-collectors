@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,writeFile,stat,rm,readdir,mkdir,copyFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,delimiter} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {initialize,checkSettings,validateDomain,parseEnv} from '../../scripts/vps-config.mjs';
+
+const root=await mkdtemp(join(tmpdir(),'butylochnitsa-vps-'));
+try {
+ for(const domain of ['https://site.ru','site.ru/path','site.ru:443','site.ru\nX=Y','site..ru','127.0.0.1','stats.example.com','site.local','site.test','-site.ru'])assert.throws(()=>validateDomain(domain));
+ assert.equal(validateDomain('STATS.COMPANY.RU'),'stats.company.ru');
+ assert.throws(()=>parseEnv('DOMAIN=a.ru\nDOMAIN=b.ru'));
+ const result=initialize('stats.company.ru',root);
+ assert.equal(result.origin,'https://stats.company.ru');
+ const env=await readFile(join(root,'.env'),'utf8'),password=await readFile(join(root,'.admin-password'),'utf8');
+ assert(!env.includes(password.trim()),'plaintext admin password must not enter container environment');
+ for(const path of ['.env','.admin-password'])assert.equal((await stat(join(root,path))).mode&0o777,0o600);
+ assert.throws(()=>initialize('other.company.ru',root));assert.equal(await readFile(join(root,'.env'),'utf8'),env);
+ await writeFile(join(root,'.env'),env.replace('APP_ORIGIN=https://stats.company.ru','APP_ORIGIN=https://other.company.ru'));
+ assert.throws(()=>checkSettings(root),/APP_ORIGIN/);
+ await writeFile(join(root,'.env'),env,{mode:0o600});
+ const cli=spawnSync(process.execPath,[join(process.cwd(),'scripts/vps-config.mjs'),'check'],{cwd:root,encoding:'utf8'});
+ assert.equal(cli.status,0,cli.stderr);assert(!cli.stdout.includes(password.trim()));
+ assert(!cli.stdout.includes(parseEnv(env).DB_PASSWORD));assert(!cli.stdout.includes(parseEnv(env).ADMIN_HASH));
+ assert.notEqual(parseEnv(env).APP_DB_PASSWORD,parseEnv(env).DB_PASSWORD);
+ await writeFile(join(root,'.env'),env.replace(parseEnv(env).APP_DB_PASSWORD,parseEnv(env).DB_PASSWORD));
+ assert.throws(()=>checkSettings(root),/ограниченная роль/);
+ await writeFile(join(root,'.env'),env,{mode:0o600});
+ // The Docker-only backup wrapper must use all profiles, keep private files,
+ // and publish nothing after pg_dump fails.
+ await mkdir(join(root,'deploy'));await copyFile('deploy/vps.sh',join(root,'deploy/vps.sh'));
+ const bin=join(root,'bin');await mkdir(bin);
+ const docker=join(bin,'docker');
+ await writeFile(docker,'#!/bin/sh\ncase "$*" in *"exec -T db pg_dump"*) printf "partial dump"; exit 1;; esac\n',{mode:0o755});
+ const options={cwd:root,env:{...process.env,PATH:bin+delimiter+process.env.PATH},encoding:'utf8'};
+ const failed=spawnSync('sh',['deploy/vps.sh','backup'],options);assert.notEqual(failed.status,0);
+ assert.deepEqual(await readdir(join(root,'backups')),[],'failed dump leaves no published or partial file');
+ await writeFile(docker,'#!/bin/sh\ncase "$*" in *"exec -T db pg_dump"*) printf "complete dump";; esac\n');
+ const success=spawnSync('sh',['deploy/vps.sh','backup'],options);assert.equal(success.status,0,success.stderr);
+ const [file]=await readdir(join(root,'backups'));assert.match(file,/^butylochnitsa-.*\.sql$/);
+ assert.equal(await readFile(join(root,'backups',file),'utf8'),'complete dump');assert.equal((await stat(join(root,'backups',file))).mode&0o777,0o600);
+ const calls=join(root,'docker-calls');
+ options.env.VPS_TEST_LOG=calls;
+ await writeFile(docker,'#!/bin/sh\nprintf "%s\\n" "$*" >> "$VPS_TEST_LOG"\ncase "$*" in *"run --rm --no-deps db-provision"*) exit 1;; esac\n');
+ const migrationFailure=spawnSync('sh',['deploy/vps.sh','start'],options);assert.notEqual(migrationFailure.status,0);
+ let invoked=await readFile(calls,'utf8');assert(invoked.includes('stop app'));assert(invoked.includes('up -d --wait --wait-timeout 180 db'));
+ assert(!invoked.includes('up -d --no-build'),'app must stay stopped if role/migration setup fails');
+ await writeFile(calls,'');
+ await writeFile(docker,'#!/bin/sh\nprintf "%s\\n" "$*" >> "$VPS_TEST_LOG"\n');
+ const launch=spawnSync('sh',['deploy/vps.sh','start'],options);assert.equal(launch.status,0,launch.stderr);
+ invoked=await readFile(calls,'utf8');assert(invoked.includes('deploy/compose.least-privilege.yaml'));
+ assert(invoked.indexOf('build app db-provision')<invoked.indexOf('stop app'));
+ assert(invoked.indexOf('run --rm --no-deps db-provision')<invoked.indexOf('up -d --no-build'));
+}finally{await rm(root,{recursive:true,force:true})}
+console.log('PASS: safe VPS domain/config generation, private secrets, no overwrite/leaks, failed dump cleanup and atomic private Docker-only backups');

@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Butylochnitsa PostgreSQL
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/butylochnitsa
+ExecStart=/bin/sh /opt/butylochnitsa/deploy/vps.sh backup
+UMask=0077

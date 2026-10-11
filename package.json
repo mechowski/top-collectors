@@ -10,6 +10,7 @@
     "db:provision-role": "node scripts/provision-db-role.mjs",
     "db:status": "node scripts/db-status.mjs",
     "backup": "node scripts/backup.mjs",
+    "package:vps": "node scripts/package-vps.mjs",
     "build": "node scripts/build.mjs",
     "benchmark": "node scripts/benchmark-server.mjs"
   },

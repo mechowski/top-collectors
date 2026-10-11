@@ -2,7 +2,9 @@ dist/
 node_modules/
 .sites-runtime/
 .env
+.admin-password
 backups/
+releases/
 
 .DS_Store
 .agents/plugin-cache/
