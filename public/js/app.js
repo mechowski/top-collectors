@@ -553,7 +553,9 @@ async function loadWholesaleData({includeShipments=true}={}) {
   const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
   const allRows=[...rows,...fbsRows];
   state.wholesaleMissing=sheets.filter(item=>!item.sheet).filter(item=>{
-    const relevant=ranges.flatMap(range=>dates(range.start,range.end)).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name);
+    // Live warnings concern required shipment dates, not an uncreated future month.
+    // Keep complete historical ranges and all score calculations unchanged.
+    const relevant=ranges.flatMap(range=>dates(range.start,range.end)).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name&&(!selectedPeriod.live||(d<=progressTarget&&isWorkday(d))));
     if(!relevant.length)return false;
     return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
   }).map(item=>item.name);

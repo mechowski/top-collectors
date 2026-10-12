@@ -53,6 +53,10 @@ try {
  assert.equal(progress.pendingCarriers.stale,false);
  assert.equal(typeof progress.pendingCarriers.updatedAt,'number');
 
+ const legacy=await shipments(settings,async()=>({body:fixture.replace('"Код"','"]"')}));
+ assert.deepEqual(legacy.carriers.stats,progress.carriers.stats,'legacy order headers preserve per-carrier readiness');
+ assert.deepEqual(legacy.pendingCarriers.orders,progress.pendingCarriers.orders,'legacy order IDs also identify pending orders and repeated rows');
+
  const reordered='ФИО Сборщика,Статус,Код,Доставка\nАнна,Ждем,R1,Яндекс';
  const remapped=await shipments(settings,async()=>({body:reordered}));
  assert.equal(remapped.pendingCarriers.orders.yandex[0].rows[0].collector,'Анна',

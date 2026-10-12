@@ -9,18 +9,23 @@ function carrierToday(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
   return `${parts.day}.${parts.month}.${parts.year}`;
 }
-function carrierHeader(value) { return String(value??'').trim().toLowerCase().replace(/\*/g,'').replace(/ё/g,'е').replace(/\s+/g,' '); }
+function carrierHeader(value) { return String(value??'').toLowerCase().replace(/\*/g,'').replace(/ё/g,'е').replace(/\s+/g,' ').trim(); }
 function calculateCarriers(sheet, config = {}) {
   return calculateCarrierProgress(sheet,config).stats;
 }
 function calculateCarrierProgress(sheet, config = {}, includePending = false) {
   const headers=sheet?.headers||[];
   const delivery=headers.findIndex(h=>carrierHeader(h)==='доставка');
-  const code=headers.findIndex(h=>carrierHeader(h)==='код');
+  const namedCode=headers.findIndex(h=>carrierHeader(h)==='код');
+  // Some daily sheets retain the order IDs under the legacy header "]".
+  // Prefer the explicit code header; never guess an ID from arbitrary numeric cells.
+  const legacyCode=headers.map((h,index)=>carrierHeader(h)===']'?index:-1).filter(index=>index>=0);
+  const code=namedCode>=0?namedCode:legacyCode.length===1?legacyCode[0]:-1;
   const configured=config.statusCol!==''&&config.statusCol!=null?Number(config.statusCol):-1;
   const detectedStatus=headers.findIndex(h=>carrierHeader(h)==='статус');
   const status=detectedStatus>=0?detectedStatus:configured;
-  if(delivery<0||code<0||status<0) throw new Error('Не найдены столбцы «Доставка», «Код» или «Статус».');
+  const missing=[delivery<0?'Доставка':null,code<0?'Код':null,status<0||status>=headers.length?'Статус':null].filter(Boolean);
+  if(missing.length)throw new Error(`Не найден${missing.length===1?' столбец':'ы столбцы'} ${missing.map(name=>'«'+name+'»').join(', ')}. Проверьте заголовки листа ИМ.`);
   let collector=-1;
   if(includePending){
     try{collector=mappedColumn(headers,config.nameCol,config.columnHeaders,[/фио.*сбор/,/сборщик/,/^фио$/,/^фамилия$/]);}catch{}
@@ -32,7 +37,7 @@ function calculateCarrierProgress(sheet, config = {}, includePending = false) {
       const deliveryValue=carrierHeader(row[delivery]);
       if(!(carrier.id==='cdek'?['сдек','сдэк','cdek'].includes(deliveryValue):carrier.id==='pickup'?['самовывоз','самовывозы'].includes(deliveryValue):deliveryValue===carrier.value))continue;
       const key=String(row[code]??'').trim();
-      if(!key||carrierHeader(key)==='код')continue;
+      if(!key||['код',']'].includes(carrierHeader(key)))continue;
       const assembled=carrierHeader(row[status])==='собран';
       const order=orders.get(key)||{assembled:true,rows:[]};
       order.assembled=order.assembled&&assembled;
