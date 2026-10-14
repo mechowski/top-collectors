@@ -31,7 +31,8 @@ function xlsxWorkbook(sheets) {
 // Export-only order statistics. Score and dashboard calculations are untouched.
 function reportOrderRanges(type) {
   const main=mainPeriodDates(type).map(sheetName),waybill=wholesalePeriod(type);
-  return {main,waybill:{start:sheetName(waybill.start),end:sheetName(waybill.end)}};
+  const requiredSheets=[...new Set(requiredWaybillDates(type).map(date=>`Путевой лист ${MONTH_NAMES[date.getMonth()]}`))];
+  return {main,waybill:{start:sheetName(waybill.start),end:sheetName(waybill.end),requiredSheets}};
 }
 function reportOrderColumn(headers) {
   const exact=headers.map(headerKey).map((key,index)=>key==='код'?index:-1).filter(index=>index>=0);
@@ -96,7 +97,12 @@ function collectReportOrders(config,ranges,mainSheets,waybillParts,readWarnings=
     if(!names.has(person))names.set(person,row.employee);
     section.people.set(person,(section.people.get(person)||0)+1);section.total++;
   }
-  readWarnings.forEach(warning=>warn(warning.sections,warning.message));
+  readWarnings.forEach(warning=>{
+    // An uncreated future waybill does not make current order counts unknown.
+    // Preserve failures of required sources and errors other than absence.
+    if(warning.sheet&&[400,404].includes(warning.status)&&ranges.waybill.requiredSheets&&!ranges.waybill.requiredSheets.includes(warning.sheet))return;
+    warn(warning.sections,warning.message);
+  });
   const main={people:Object.fromEntries([...sections.main.people].map(([person,ids])=>[person,ids.size])),total:sections.main.ids.size,warnings:[...new Set(sections.main.warnings)]};
   const wholesale={people:Object.fromEntries(sections.wholesale.people),total:sections.wholesale.total,warnings:[...new Set(sections.wholesale.warnings)]};
   const people=new Map(Object.entries(main.people));
@@ -162,7 +168,7 @@ async function readReportOrders(type,config,scope,category) {
       const cached=sections.includes('main')?readSheetCache(url,name):readWholesaleCache(url,name);
       if(cached?.data)return {...cached.data,allRows:[cached.data.headers,...cached.data.rows]};
       const text=await fetchCsv(url,name);const rows=parseCsv(text);return {headers:rows[0]||[],rows:rows.slice(1),allRows:rows};}
-    catch(error){if(sections.includes('wholesale')||![400,404].includes(error.status))warnings.push({sections,message:`${name}: не удалось прочитать данные заказов.`});return null;}
+    catch(error){if(sections.includes('wholesale')||![400,404].includes(error.status))warnings.push({sections,sheet:sections.includes('wholesale')?name:undefined,status:error.status,message:`${name}: не удалось прочитать данные заказов.`});return null;}
   }
   const jobs=[];
   if(needsMain&&config.sheetUrl)for(const date of ranges.main)jobs.push(async()=>{const sheet=await read(config.sheetUrl,date,['main']);if(sheet)mainSheets.push({...sheet,date});});

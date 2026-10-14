@@ -82,6 +82,14 @@ function wholesalePeriod(type) {
   }
   return {start:secondWorkdayOfMonth(d.getFullYear(),d.getMonth()),end:firstWorkdayOfMonth(d.getFullYear(),d.getMonth()+1)};
 }
+// Availability checks may stop at the next shipment day. Scoring keeps its
+// original full range, including the boundary in the following month.
+function requiredWaybillDates(type) {
+  const range=wholesalePeriod(type),today=moscowDate(),anchor=selectedPeriod.anchor;
+  const currentMonth=type==='month'&&anchor.getFullYear()===today.getFullYear()&&anchor.getMonth()===today.getMonth();
+  const current=selectedPeriod.live||currentMonth,target=nextWorkday(today);
+  return dates(range.start,range.end).filter(date=>!current||(date<=target&&isWorkday(date)));
+}
 function activePeriodType(){ return typeof document!=='undefined'&&document.body?.dataset?.period||'today'; }
 function activePeriodTypes(){ return selectedPeriod.live?['today','week','month']:[typeof state!=='undefined'&&state.requestType||activePeriodType()]; }
 function isPeriodLoaded(type){return state.loadedPeriod==='all'||state.loadedPeriod===type;}

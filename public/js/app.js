@@ -536,7 +536,7 @@ function resolveWholesaleColumns(headers) {
 async function loadWholesaleData({includeShipments=true}={}) {
   if (!state.config.wholesaleSheetUrl) return null;
 
-  const ranges=activePeriodTypes().map(wholesalePeriod),progressTarget=nextWorkday(moscowDate()),names=[...new Set([...ranges.flatMap(wholesaleSheetNames),...(includeShipments?[`Путевой лист ${MONTH_NAMES[progressTarget.getMonth()]}`]:[])])];
+  const types=activePeriodTypes(),ranges=types.map(wholesalePeriod),progressTarget=nextWorkday(moscowDate()),names=[...new Set([...ranges.flatMap(wholesaleSheetNames),...(includeShipments?[`Путевой лист ${MONTH_NAMES[progressTarget.getMonth()]}`]:[])])];
   const sheets=await Promise.all(names.map(async name=>{try{return {name,sheet:await fetchWholesaleSheet({name})};}catch(error){return {name,error};}}));
   const available=sheets.filter(item=>item.sheet);
   if(!available.length)throw new Error('Нет доступных месячных путевых листов.');
@@ -553,9 +553,9 @@ async function loadWholesaleData({includeShipments=true}={}) {
   const rows=mergeWaybillRows(parsed,'wholesale'),fbsRows=mergeWaybillRows(parsed,'fbs');
   const allRows=[...rows,...fbsRows];
   state.wholesaleMissing=sheets.filter(item=>!item.sheet).filter(item=>{
-    // Live warnings concern required shipment dates, not an uncreated future month.
+    // Current-month warnings concern required shipment dates, not an uncreated future month.
     // Keep complete historical ranges and all score calculations unchanged.
-    const relevant=ranges.flatMap(range=>dates(range.start,range.end)).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name&&(!selectedPeriod.live||(d<=progressTarget&&isWorkday(d))));
+    const relevant=types.flatMap(requiredWaybillDates).filter(d=>`Путевой лист ${MONTH_NAMES[d.getMonth()]}`===item.name);
     if(!relevant.length)return false;
     return !relevant.every(d=>allRows.some(row=>sheetName(row.date)===sheetName(d)));
   }).map(item=>item.name);

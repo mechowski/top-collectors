@@ -5,7 +5,7 @@ import {Jobs} from './jobs.mjs';
 import {migrate} from '../repositories/migrations.mjs';
 import {MonthArchives,sourceIdentity} from '../repositories/month-archives.mjs';
 
-const CALCULATION_VERSION='server-snapshots-v6-verified-tabs';
+const CALCULATION_VERSION='server-snapshots-v7-export-waybill-warnings';
 export const revision=settings=>createHash('sha256').update(CALCULATION_VERSION).update(JSON.stringify(settings)).digest('hex');
 const snapshotKey=(url,sheet,query='',year)=>JSON.stringify([url,sheet,query,year]);
 
