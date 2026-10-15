@@ -21,9 +21,9 @@ export function parseEnv(source) {
 export function checkSettings(directory=process.cwd()) {
  const path=join(directory,'.env'),values=parseEnv(readFileSync(path,'utf8'));
  const mode=values.VPS_MODE||'https';
- if(!['https','tunnel'].includes(mode))throw Error('VPS_MODE должен быть https или tunnel.');
- const domain=mode==='https'?validateDomain(values.DOMAIN):undefined;
- const origin=mode==='https'?`https://${domain}`:'http://localhost:8080';
+ if(!['https','external-https','tunnel'].includes(mode))throw Error('VPS_MODE должен быть https, external-https или tunnel.');
+ const domain=mode!=='tunnel'?validateDomain(values.DOMAIN):undefined;
+ const origin=mode!=='tunnel'?`https://${domain}`:'http://localhost:8080';
  if(values.APP_ORIGIN!==origin)throw Error(`APP_ORIGIN должен точно совпадать с ${origin}.`);
  if(!/^[a-z0-9][a-z0-9_-]*$/.test(values.COMPOSE_PROJECT_NAME||''))throw Error('Задайте постоянный COMPOSE_PROJECT_NAME.');
  if(!/^[a-f0-9]{48}$/.test(values.DB_PASSWORD||'')||!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(values.ADMIN_HASH||''))throw Error('Не настроены сгенерированные DB_PASSWORD / ADMIN_HASH.');
@@ -32,23 +32,23 @@ export function checkSettings(directory=process.cwd()) {
  return {mode,domain,origin:values.APP_ORIGIN,project:values.COMPOSE_PROJECT_NAME};
 }
 export function initialize(domain,directory=process.cwd(),mode='https') {
- if(!['https','tunnel'].includes(mode))throw Error('VPS_MODE должен быть https или tunnel.');
- if(mode==='https')domain=validateDomain(domain);
+ if(!['https','external-https','tunnel'].includes(mode))throw Error('VPS_MODE должен быть https, external-https или tunnel.');
+ if(mode!=='tunnel')domain=validateDomain(domain);
  const env=join(directory,'.env'),credential=join(directory,'.admin-password');
  if(existsSync(env)||existsSync(credential))throw Error('.env или .admin-password уже существует; повторная настройка запрещена.');
  const password=randomBytes(18).toString('base64url'),salt=randomBytes(16).toString('hex');
  const hash=scryptSync(password,salt,64).toString('hex');
  writeFileSync(credential,password+'\n',{mode:0o600,flag:'wx'});
  try {
-  writeFileSync(env,`COMPOSE_PROJECT_NAME=butylochnitsa\nVPS_MODE=${mode}\n${mode==='https'?`DOMAIN=${domain}\n`:''}APP_ORIGIN=${mode==='https'?`https://${domain}`:'http://localhost:8080'}\nDB_PASSWORD=${randomBytes(24).toString('hex')}\nAPP_DB_USER=smena_app\nAPP_DB_PASSWORD=${randomBytes(24).toString('hex')}\nADMIN_HASH=${salt}:${hash}\n`,{mode:0o600,flag:'wx'});
+  writeFileSync(env,`COMPOSE_PROJECT_NAME=butylochnitsa\nVPS_MODE=${mode}\n${mode!=='tunnel'?`DOMAIN=${domain}\n`:''}APP_ORIGIN=${mode!=='tunnel'?`https://${domain}`:'http://localhost:8080'}\nDB_PASSWORD=${randomBytes(24).toString('hex')}\nAPP_DB_USER=smena_app\nAPP_DB_PASSWORD=${randomBytes(24).toString('hex')}\nADMIN_HASH=${salt}:${hash}\n`,{mode:0o600,flag:'wx'});
  }catch(error){unlinkSync(credential);throw error;}
  return checkSettings(directory);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
  try {
   const [command,domain]=process.argv.slice(2);
-  if(!['init','init-tunnel','check'].includes(command))throw Error('Использование: vps-config.mjs init DOMAIN | init-tunnel | check');
-  const result=command==='check'?checkSettings():initialize(domain,process.cwd(),command==='init-tunnel'?'tunnel':'https');
+  if(!['init','init-external','init-tunnel','check'].includes(command))throw Error('Использование: vps-config.mjs init DOMAIN | init-external DOMAIN | init-tunnel | check');
+  const result=command==='check'?checkSettings():initialize(domain,process.cwd(),command==='init-tunnel'?'tunnel':command==='init-external'?'external-https':'https');
   console.log(`Настройки проверены: ${result.origin}; Compose-проект ${result.project}.`);
   if(command.startsWith('init'))console.log('Пароль администратора записан в .admin-password (0600). Перенесите его в менеджер паролей.');
  }catch(error){console.error('VPS:',error.message);process.exitCode=1;}

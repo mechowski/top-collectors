@@ -8,9 +8,9 @@ compose() {
  # Keep VPS/SSH access on 8080 while the local Compose default remains 3000.
  export APP_PORT=8080
  case "$(sed -n 's/^VPS_MODE=//p' .env)" in
-  tunnel) docker compose --env-file .env -f compose.yaml -f deploy/compose.tiny.yaml -f deploy/compose.least-privilege.yaml "$@" ;;
+  tunnel|external-https) docker compose --env-file .env -f compose.yaml -f deploy/compose.tiny.yaml -f deploy/compose.least-privilege.yaml "$@" ;;
   ''|https) docker compose --env-file .env -f compose.yaml -f deploy/compose.tiny.yaml -f deploy/compose.least-privilege.yaml -f deploy/compose.proxy.yaml "$@" ;;
-  *) echo 'VPS_MODE должен быть https или tunnel.' >&2; exit 1 ;;
+  *) echo 'VPS_MODE должен быть https, external-https или tunnel.' >&2; exit 1 ;;
  esac
 }
 docker_ready() { command -v docker >/dev/null || { echo 'Установите Docker Engine и Compose.' >&2; exit 1; }; docker info >/dev/null; docker compose version >/dev/null; }
@@ -40,6 +40,7 @@ backup() {
 }
 case "$command" in
  init) [ "$#" -eq 2 ] || { echo 'Использование: sh deploy/vps.sh init stats.ВАШ-ДОМЕН' >&2; exit 1; }; docker_ready; config init "$2"; compose config --quiet ;;
+ init-external) [ "$#" -eq 2 ] || { echo 'Использование: sh deploy/vps.sh init-external stats.ВАШ-ДОМЕН' >&2; exit 1; }; docker_ready; config init-external "$2"; compose config --quiet ;;
  init-tunnel) [ "$#" -eq 1 ] || { echo 'Использование: sh deploy/vps.sh init-tunnel' >&2; exit 1; }; docker_ready; config init-tunnel; compose config --quiet ;;
  check) check ;;
  start) check; start ;;
@@ -49,6 +50,6 @@ case "$command" in
  logs) docker_ready; compose logs --tail=100 ;;
  backup) backup ;;
  health) docker_ready; compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/health",{signal:AbortSignal.timeout(5000)}).then(async r=>{if(!r.ok||!(await r.json()).ok)process.exit(1);console.log("ok")}).catch(()=>process.exit(1))' ;;
- help) echo 'VPS: init DOMAIN | init-tunnel | check | start | rebuild | status | logs | health | backup | compose ARGS...' ;;
+ help) echo 'VPS: init DOMAIN | init-external DOMAIN | init-tunnel | check | start | rebuild | status | logs | health | backup | compose ARGS...' ;;
  *) echo 'Неизвестная команда. Выполните sh deploy/vps.sh help.' >&2; exit 1 ;;
 esac

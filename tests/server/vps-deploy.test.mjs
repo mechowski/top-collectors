@@ -42,6 +42,21 @@ try {
  await writeFile(join(root,'.env'),env.replace('VPS_MODE=https\n',''),{mode:0o600});
  assert.equal(checkSettings(root).mode,'https','existing HTTPS installations remain compatible');
  await writeFile(join(root,'.env'),env,{mode:0o600});
+ // Existing HTTPS proxies need the public origin without the bundled Caddy.
+ const externalRoot=join(root,'external');await mkdir(externalRoot);
+ const external=initialize('stats.company.ru',externalRoot,'external-https');
+ assert.equal(external.mode,'external-https');assert.equal(external.origin,'https://stats.company.ru');
+ const externalEnv=await readFile(join(externalRoot,'.env'),'utf8');
+ assert.equal(parseEnv(externalEnv).DOMAIN,'stats.company.ru');
+ for(const wrong of ['http://localhost:8080','http://stats.company.ru','https://stats.company.ru/']) {
+  await writeFile(join(externalRoot,'.env'),externalEnv.replace('APP_ORIGIN=https://stats.company.ru','APP_ORIGIN='+wrong));
+  assert.throws(()=>checkSettings(externalRoot),/APP_ORIGIN/);
+ }
+ await writeFile(join(externalRoot,'.env'),externalEnv.replace('DOMAIN=stats.company.ru','DOMAIN='));
+ assert.throws(()=>checkSettings(externalRoot),/DNS-домен/);
+ const externalCliRoot=join(root,'external-cli');await mkdir(externalCliRoot);
+ const externalCli=spawnSync(process.execPath,[join(process.cwd(),'scripts/vps-config.mjs'),'init-external','stats.company.ru'],{cwd:externalCliRoot,encoding:'utf8'});
+ assert.equal(externalCli.status,0,externalCli.stderr);assert.equal(checkSettings(externalCliRoot).mode,'external-https');
  // The Docker-only backup wrapper must use all profiles, keep private files,
  // and publish nothing after pg_dump fails.
  await mkdir(join(root,'deploy'));await copyFile('deploy/vps.sh',join(root,'deploy/vps.sh'));
@@ -69,15 +84,17 @@ try {
  assert(invoked.indexOf('build app db-provision')<invoked.indexOf('stop app'));
  assert(invoked.indexOf('run --rm --no-deps db-provision')<invoked.indexOf('up -d --no-build'));
  assert(invoked.split('\n').filter(line=>line.includes(' compose --env-file ')).every(line=>line.startsWith('APP_PORT=8080 ')),'HTTPS must preserve VPS port 8080');
- await writeFile(join(root,'.env'),tunnelEnv,{mode:0o600});
+ for(const [mode,modeEnv] of [['tunnel',tunnelEnv],['external-https',externalEnv]]) {
+ await writeFile(join(root,'.env'),modeEnv,{mode:0o600});
  for(const args of [['start'],['backup'],['logs'],['health'],['compose','ps']]) {
   await writeFile(calls,'');
   const tunnelCommand=spawnSync('sh',['deploy/vps.sh',...args],options);
   assert.equal(tunnelCommand.status,0,tunnelCommand.stderr);
   const tunnelCalls=await readFile(calls,'utf8');
   assert(tunnelCalls.includes('deploy/compose.least-privilege.yaml'));
-  assert(!tunnelCalls.includes('deploy/compose.proxy.yaml'),`${args[0]} must preserve the SSH-only mode`);
+  assert(!tunnelCalls.includes('deploy/compose.proxy.yaml'),`${args[0]} must not start a bundled proxy in ${mode} mode`);
   assert(tunnelCalls.split('\n').filter(line=>line.includes(' compose --env-file ')).every(line=>line.startsWith('APP_PORT=8080 ')),`${args[0]} must preserve VPS port 8080`);
+ }
  }
 }finally{await rm(root,{recursive:true,force:true})}
 console.log('PASS: safe VPS domain/config generation, private secrets, no overwrite/leaks, failed dump cleanup and atomic private Docker-only backups');
