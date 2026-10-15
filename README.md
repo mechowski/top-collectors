@@ -9,7 +9,7 @@
 - [Описание сайта](docs/PROJECT.md) — возможности и работа с данными.
 - [Запуск на VPS](docs/VPS-LAUNCH.md) — установка, HTTPS, перенос базы, копии и обновления.
 
-Сайт работает на Node.js 24 и PostgreSQL 17. Для VPS используются Docker Compose и Caddy; Node.js на хосте не требуется.
+Сайт работает на Node.js 24 и PostgreSQL 17. Локальный адрес — `http://localhost:8080`. Для VPS используется Docker Compose: закрытый просмотр через SSH-туннель или публичный HTTPS через Caddy. Node.js на хосте не требуется.
 
 ## Технические файлы
 

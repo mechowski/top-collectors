@@ -26,6 +26,22 @@ try {
  await writeFile(join(root,'.env'),env.replace(parseEnv(env).APP_DB_PASSWORD,parseEnv(env).DB_PASSWORD));
  assert.throws(()=>checkSettings(root),/ограниченная роль/);
  await writeFile(join(root,'.env'),env,{mode:0o600});
+ // SSH-only access must not require a domain or silently publish HTTPS ports.
+ const tunnelRoot=join(root,'tunnel');await mkdir(tunnelRoot);
+ const tunnel=initialize(undefined,tunnelRoot,'tunnel');
+ assert.equal(tunnel.mode,'tunnel');assert.equal(tunnel.origin,'http://localhost:8080');
+ const tunnelEnv=await readFile(join(tunnelRoot,'.env'),'utf8');
+ assert(!Object.hasOwn(parseEnv(tunnelEnv),'DOMAIN'));
+ assert.throws(()=>initialize(undefined,tunnelRoot,'tunnel'));
+ await writeFile(join(tunnelRoot,'.env'),tunnelEnv.replace('http://localhost:8080','http://localhost:3000'));
+ assert.throws(()=>checkSettings(tunnelRoot),/APP_ORIGIN/);
+ await writeFile(join(tunnelRoot,'.env'),tunnelEnv.replace('VPS_MODE=tunnel','VPS_MODE=unknown'));
+ assert.throws(()=>checkSettings(tunnelRoot),/VPS_MODE/);
+ assert.throws(()=>initialize(undefined,tunnelRoot,'unknown'),/VPS_MODE/);
+ await writeFile(join(tunnelRoot,'.env'),tunnelEnv,{mode:0o600});
+ await writeFile(join(root,'.env'),env.replace('VPS_MODE=https\n',''),{mode:0o600});
+ assert.equal(checkSettings(root).mode,'https','existing HTTPS installations remain compatible');
+ await writeFile(join(root,'.env'),env,{mode:0o600});
  // The Docker-only backup wrapper must use all profiles, keep private files,
  // and publish nothing after pg_dump fails.
  await mkdir(join(root,'deploy'));await copyFile('deploy/vps.sh',join(root,'deploy/vps.sh'));
@@ -51,5 +67,14 @@ try {
  invoked=await readFile(calls,'utf8');assert(invoked.includes('deploy/compose.least-privilege.yaml'));
  assert(invoked.indexOf('build app db-provision')<invoked.indexOf('stop app'));
  assert(invoked.indexOf('run --rm --no-deps db-provision')<invoked.indexOf('up -d --no-build'));
+ await writeFile(join(root,'.env'),tunnelEnv,{mode:0o600});
+ for(const args of [['start'],['backup'],['logs'],['health'],['compose','ps']]) {
+  await writeFile(calls,'');
+  const tunnelCommand=spawnSync('sh',['deploy/vps.sh',...args],options);
+  assert.equal(tunnelCommand.status,0,tunnelCommand.stderr);
+  const tunnelCalls=await readFile(calls,'utf8');
+  assert(tunnelCalls.includes('deploy/compose.least-privilege.yaml'));
+  assert(!tunnelCalls.includes('deploy/compose.proxy.yaml'),`${args[0]} must preserve the SSH-only mode`);
+ }
 }finally{await rm(root,{recursive:true,force:true})}
 console.log('PASS: safe VPS domain/config generation, private secrets, no overwrite/leaks, failed dump cleanup and atomic private Docker-only backups');

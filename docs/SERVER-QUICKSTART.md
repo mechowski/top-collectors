@@ -11,16 +11,16 @@ docker compose up -d
 docker compose ps
 ```
 
-Откройте `http://localhost:3000/#collectors`. Проверка сервера на macOS/Linux:
+Откройте `http://localhost:8080/#collectors`. Проверка сервера на macOS/Linux:
 
 ```bash
-curl --fail http://localhost:3000/api/health
+curl --fail http://localhost:8080/api/health
 ```
 
 В PowerShell:
 
 ```powershell
-Invoke-RestMethod 'http://localhost:3000/api/health'
+Invoke-RestMethod 'http://localhost:8080/api/health'
 ```
 
 Ожидается `ok: true`. Для обновления данных Google требуется интернет. Независимые установки имеют отдельные базы и настройки; они не синхронизируются автоматически.

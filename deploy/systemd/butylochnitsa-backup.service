@@ -5,6 +5,6 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/butylochnitsa
-ExecStart=/bin/sh /opt/butylochnitsa/deploy/vps.sh backup
+WorkingDirectory=/srv/project
+ExecStart=/bin/sh /srv/project/deploy/vps.sh backup
 UMask=0077

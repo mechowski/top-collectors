@@ -9,11 +9,11 @@ services:
         max-size: "10m"
         max-file: "3"
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:8080:3000"
     environment:
       DATABASE_URL: postgresql://smena:${DB_PASSWORD:?Run setup first}@db:5432/smena
       ADMIN_HASH: ${ADMIN_HASH:?Run setup first}
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
       NODE_ENV: production
       ENGINE_WORKERS: ${ENGINE_WORKERS:-2}
       ENGINE_QUEUE_CAPACITY: ${ENGINE_QUEUE_CAPACITY:-32}

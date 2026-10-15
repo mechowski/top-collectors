@@ -65,6 +65,6 @@ HTTP-запрос рейтинга отдаёт сохранённый успе�
 
 Запуск и обновление выполняйте по [VPS-LAUNCH.md](VPS-LAUNCH.md) или [LOCAL-SERVER.md](LOCAL-SERVER.md). В VPS-профиле миграции выполняет `db-provision`, а app проверяет готовность схемы. В базовом локальном профиле миграции выполняются при старте приложения.
 
-`APP_ORIGIN` должен точно совпадать с адресом сайта; локальное значение по умолчанию — `http://localhost:3000`. Порт app в Compose привязан к localhost.
+`APP_ORIGIN` должен точно совпадать с адресом сайта; локальное значение по умолчанию — `http://localhost:8080`. Порт app в Compose привязан к localhost.
 
 Настройки ресурсов — [SERVER-OPTIMIZATION.md](SERVER-OPTIMIZATION.md), измерения — [PERFORMANCE.md](PERFORMANCE.md), обслуживание — [OPERATIONS.md](OPERATIONS.md).

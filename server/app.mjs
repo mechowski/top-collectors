@@ -11,7 +11,7 @@ const scrypt=promisify(scryptCallback);
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 
-export function createApp({db,dashboards,csv,settings,origin='http://localhost:3000',adminHash,exportWorkbook=workbook,diagnostics=()=>({}),security={},calendar=new CalendarService(settings,(url,sheet,query,year)=>csv(sheetId(url),sheet,query,{year}))}) {
+export function createApp({db,dashboards,csv,settings,origin='http://localhost:8080',adminHash,exportWorkbook=workbook,diagnostics=()=>({}),security={},calendar=new CalendarService(settings,(url,sheet,query,year)=>csv(sheetId(url),sheet,query,{year}))}) {
  const policy={...loadHttpSecurityConfig({}),...security},isTrustedProxy=trustedProxyMatcher(policy.trustedProxyCidrs),assets=new StaticAssets();
  const attempts=new WindowLimiter({limit:10,windowMs:600000,maxEntries:policy.limiterMaxClients});
  const loginGlobal=new WindowLimiter({limit:policy.loginRequestsPerMinute,windowMs:60000,maxEntries:1});
