@@ -57,16 +57,18 @@ try {
  assert.equal(await readFile(join(root,'backups',file),'utf8'),'complete dump');assert.equal((await stat(join(root,'backups',file))).mode&0o777,0o600);
  const calls=join(root,'docker-calls');
  options.env.VPS_TEST_LOG=calls;
+ options.env.APP_PORT='3000';
  await writeFile(docker,'#!/bin/sh\nprintf "%s\\n" "$*" >> "$VPS_TEST_LOG"\ncase "$*" in *"run --rm --no-deps db-provision"*) exit 1;; esac\n');
  const migrationFailure=spawnSync('sh',['deploy/vps.sh','start'],options);assert.notEqual(migrationFailure.status,0);
  let invoked=await readFile(calls,'utf8');assert(invoked.includes('stop app'));assert(invoked.includes('up -d --wait --wait-timeout 180 db'));
  assert(!invoked.includes('up -d --no-build'),'app must stay stopped if role/migration setup fails');
  await writeFile(calls,'');
- await writeFile(docker,'#!/bin/sh\nprintf "%s\\n" "$*" >> "$VPS_TEST_LOG"\n');
+ await writeFile(docker,'#!/bin/sh\nprintf "APP_PORT=%s %s\\n" "${APP_PORT:-unset}" "$*" >> "$VPS_TEST_LOG"\n');
  const launch=spawnSync('sh',['deploy/vps.sh','start'],options);assert.equal(launch.status,0,launch.stderr);
  invoked=await readFile(calls,'utf8');assert(invoked.includes('deploy/compose.least-privilege.yaml'));
  assert(invoked.indexOf('build app db-provision')<invoked.indexOf('stop app'));
  assert(invoked.indexOf('run --rm --no-deps db-provision')<invoked.indexOf('up -d --no-build'));
+ assert(invoked.split('\n').filter(line=>line.includes(' compose --env-file ')).every(line=>line.startsWith('APP_PORT=8080 ')),'HTTPS must preserve VPS port 8080');
  await writeFile(join(root,'.env'),tunnelEnv,{mode:0o600});
  for(const args of [['start'],['backup'],['logs'],['health'],['compose','ps']]) {
   await writeFile(calls,'');
@@ -75,6 +77,7 @@ try {
   const tunnelCalls=await readFile(calls,'utf8');
   assert(tunnelCalls.includes('deploy/compose.least-privilege.yaml'));
   assert(!tunnelCalls.includes('deploy/compose.proxy.yaml'),`${args[0]} must preserve the SSH-only mode`);
+  assert(tunnelCalls.split('\n').filter(line=>line.includes(' compose --env-file ')).every(line=>line.startsWith('APP_PORT=8080 ')),`${args[0]} must preserve VPS port 8080`);
  }
 }finally{await rm(root,{recursive:true,force:true})}
 console.log('PASS: safe VPS domain/config generation, private secrets, no overwrite/leaks, failed dump cleanup and atomic private Docker-only backups');

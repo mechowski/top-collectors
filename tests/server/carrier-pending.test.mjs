@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {shipments,REPORT_ORDERS_VERSION} from '../../server/services/engine.mjs';
 import {DashboardService} from '../../server/services/service.mjs';
-import {createApp} from '../../server/app.mjs';
+import {createApp,sessionCookieName} from '../../server/app.mjs';
 
 const OriginalDate=globalThis.Date;
 let now=OriginalDate.parse('2026-10-08T09:00:00Z');
@@ -130,7 +130,7 @@ async function serve(security={}) {
  const server=createApp({db,dashboards,settings:async()=>settings,csv:async()=>{throw Error('Unexpected HTTP CSV read');},
   adminHash:'unused',calendar:{get:async()=>({main:[],waybill:[]}),drain:async()=>{}},exportWorkbook:async()=>Buffer.from('PK-report'),security});
  server.listen(0,'127.0.0.1');await once(server,'listening');
- const base='http://127.0.0.1:'+server.address().port,cookie='smena_session='+token;
+ const base='http://127.0.0.1:'+server.address().port,cookie=sessionCookieName('http://localhost:3000')+'='+token;
  return {get:(path,authenticated=false)=>fetch(base+path,{headers:authenticated?{Cookie:cookie}:{}}),calls:()=>calls,revoke:()=>{active=false;},
   async close(){server.stop();await new Promise(resolve=>server.close(resolve));await server.drain();}};
 }

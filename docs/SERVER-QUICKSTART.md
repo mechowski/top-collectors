@@ -11,19 +11,27 @@ docker compose up -d
 docker compose ps
 ```
 
-Откройте `http://localhost:8080/#collectors`. Проверка сервера на macOS/Linux:
+Откройте `http://localhost:3000/#collectors`. Проверка сервера на macOS/Linux:
 
 ```bash
-curl --fail http://localhost:8080/api/health
+curl --fail http://localhost:3000/api/health
 ```
 
 В PowerShell:
 
 ```powershell
-Invoke-RestMethod 'http://localhost:8080/api/health'
+Invoke-RestMethod 'http://localhost:3000/api/health'
 ```
 
 Ожидается `ok: true`. Для обновления данных Google требуется интернет. Независимые установки имеют отдельные базы и настройки; они не синхронизируются автоматически.
+
+Локальная версия открывается на `http://localhost:3000`, серверная через SSH-туннель — на `http://localhost:8080`. Их можно использовать одновременно; останавливать туннель для разработки не требуется.
+
+После изменения исходников пересоберите локальное приложение и обновите страницу:
+
+```bash
+docker compose up -d --build app
+```
 
 ## Журнал и остановка
 

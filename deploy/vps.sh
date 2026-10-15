@@ -5,6 +5,8 @@ vps_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$vps_root"
 command=${1:-help}
 compose() {
+ # Keep VPS/SSH access on 8080 while the local Compose default remains 3000.
+ export APP_PORT=8080
  case "$(sed -n 's/^VPS_MODE=//p' .env)" in
   tunnel) docker compose --env-file .env -f compose.yaml -f deploy/compose.tiny.yaml -f deploy/compose.least-privilege.yaml "$@" ;;
   ''|https) docker compose --env-file .env -f compose.yaml -f deploy/compose.tiny.yaml -f deploy/compose.least-privilege.yaml -f deploy/compose.proxy.yaml "$@" ;;

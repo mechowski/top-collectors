@@ -8,7 +8,7 @@ import {EnginePool} from './services/engine-pool.mjs';
 import {ExportCache} from './services/export-cache.mjs';
 import {loadResourceConfig,loadHttpSecurityConfig} from './config.mjs';
 
-const origin=process.env.APP_ORIGIN||'http://localhost:8080';
+const origin=process.env.APP_ORIGIN||'http://localhost:3000';
 const adminHash=process.env.ADMIN_HASH;
 if(!adminHash||!process.env.DATABASE_URL)throw new Error('Не заданы DATABASE_URL и ADMIN_HASH. Запустите через Docker Compose.');
 const resources=loadResourceConfig();
