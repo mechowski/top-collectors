@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict'),{parseHTML}=require('linkedom'),vm=require('node:vm'),fs=require('node:fs');
+const source=fs.readFileSync('public/js/bitrix-client.js','utf8');
+const session={token:'initial-frame-token',expiresAt:Date.now()+1800000,user:{id:'7',name:'Тестовый сотрудник',admin:true}};
+const {window}=parseHTML('<html><body><header class="site-header"></header><script id="bitrix-session" type="application/json"></script></body></html>');
+window.document.getElementById('bitrix-session').textContent=JSON.stringify(session);
+let now=Date.now(),sequence=0,nextTimer=0,forceStatus=200,renewStatus=200;
+const calls=[],timers=new Map(),events=[];
+window.document.addEventListener('bitrix-session-renewed',event=>events.push(event.detail));
+window.document.addEventListener('bitrix-session-error',event=>events.push(event.detail));
+window.BX24={init:callback=>callback(),fitWindow(){},refreshAuth:callback=>callback({domain:'team.bitrix24.ru',member_id:'fixture-member',access_token:'fixture-oauth-never-stored'})};
+window.fetch=async(path,options)=>{
+ calls.push({path,options});
+ if(path==='/api/bitrix/session')return {ok:renewStatus===200,status:renewStatus,json:async()=>renewStatus===200?{...session,token:'renewed-'+(++sequence),expiresAt:now+1800000}:{error:'Reopen the application'}};
+ const status=forceStatus;forceStatus=200;return {status,ok:status===200,json:async()=>({ok:status===200})};
+};
+const storage={getItem(){throw Error('Auth must not use storage');},setItem(){throw Error('Auth must not use storage');}};
+const ctx=vm.createContext({window,document:window.document,URL,location:{href:'https://app.fixture.test/bitrix/app',origin:'https://app.fixture.test'},Date:class extends Date{static now(){return now;}},CustomEvent:window.CustomEvent,Error,JSON,localStorage:storage,sessionStorage:storage,setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);}});
+vm.runInContext(source,ctx);
+(async()=>{
+ const api=window.ButyBitrix;assert(api);assert.equal(window.document.getElementById('bitrix-session'),null);assert(window.document.getElementById('bitrixIdentity').textContent.includes('Администратор'));assert.equal([...timers.values()][0].ms,session.expiresAt-now-300000);
+ await api.request('/api/bootstrap');assert.equal(calls.at(-1).options.credentials,'omit');assert.equal(calls.at(-1).options.headers.Authorization,'Bearer '+session.token);
+ const before=calls.length;await assert.rejects(api.request('https://attacker.invalid/api/export'));await assert.rejects(api.request('/not-an-api'));assert.equal(calls.length,before,'session cannot leak to foreign hosts or non-API paths');
+ const scheduled=[...timers.values()][0];now+=26*60000;await scheduled.fn();assert.equal(events.length,1);assert.equal(calls.at(-1).path,'/api/bitrix/session');assert(!JSON.stringify(api).includes('fixture-oauth-never-stored'));
+ forceStatus=401;const read=await api.request('/api/bootstrap');assert.equal(read.status,200);assert(calls.at(-1).options.headers.Authorization.startsWith('Bearer renewed-'));
+ forceStatus=401;const writesBefore=calls.filter(call=>call.path==='/api/settings').length;const write=await api.request('/api/settings',{method:'PUT',body:'{}'});assert.equal(write.status,401);assert.equal(calls.filter(call=>call.path==='/api/settings').length,writesBefore+1,'failed writes must not be retried automatically');
+ renewStatus=401;now+=26*60000;const timer=[...timers.values()].at(-1);await timer.fn();assert(events.some(value=>value==='Reopen the application'));assert(window.document.getElementById('bitrixIdentity').textContent.includes('Reopen'));
+ api.close();assert(window.document.getElementById('bitrixIdentity').textContent.includes('Сеанс завершён'));await assert.rejects(api.request('/api/bootstrap'),error=>error.status===401);
+ vm.runInNewContext(source,{document:{getElementById:()=>null},window:{set ButyBitrix(value){throw Error('ordinary pages must remain untouched');}}});
+ const installSource=fs.readFileSync('public/js/bitrix-install.js','utf8');let finished=false;
+ const installDoc=parseHTML('<p role="status"></p>').document;
+ vm.runInNewContext(installSource,{document:installDoc,window:{BX24:{init:f=>f(),installFinish(){finished=true;}}},setTimeout:()=>1,clearTimeout(){}});assert(finished);assert(installDoc.querySelector('p').textContent.includes('подключена'));
+ vm.runInNewContext(installSource,{document:installDoc,window:{},setTimeout:()=>1,clearTimeout(){}});assert(installDoc.querySelector('p').textContent.includes('открыв приложение'));
+ console.log('PASS: frame transport without cookies/storage, safe token scope, SDK renewal, read retry, no write replay, logout, error UI and installation completion');
+})().catch(error=>{console.error(error);process.exitCode=1;});

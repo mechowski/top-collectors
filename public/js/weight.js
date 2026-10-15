@@ -30,6 +30,7 @@ function detectWeightColumn(headers) {
 }
 
 function loadWeightSettings() {
+  if(document.body?.hasAttribute?.('data-bitrix-frame'))return;
   try {
     const saved = JSON.parse(localStorage.getItem(WEIGHTS_KEY) || 'null');
     weightState.multipliers = saved && typeof saved === 'object' ? saved : {};
@@ -44,12 +45,14 @@ function loadWeightSettings() {
 }
 
 function saveWeightSettings() {
+  if(document.body?.hasAttribute?.('data-bitrix-frame'))return;
   localStorage.setItem(WEIGHTS_KEY, JSON.stringify(weightState.multipliers));
 }
 
 function saveWeightColumn(index) {
   weightState.columnIndex = Number.isInteger(index) && index >= 0 ? index : -1;
   weightState.columnHeader=state.headers[weightState.columnIndex]||'';
+  if(document.body?.hasAttribute?.('data-bitrix-frame'))return;
   localStorage.setItem(WEIGHT_COLUMN_KEY+':header',weightState.columnHeader);
   if (weightState.columnIndex >= 0) localStorage.setItem(WEIGHT_COLUMN_KEY, String(weightState.columnIndex));
   else localStorage.removeItem(WEIGHT_COLUMN_KEY);

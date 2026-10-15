@@ -1,3 +1,5 @@
+import {BitrixService} from './bitrix/service.mjs';
+import {loadBitrixConfig} from './bitrix/config.mjs';
 import {createApp} from './app.mjs';
 import {initializeDatabase} from './database.mjs';
 import {createDatabasePool,loadDatabaseConfig} from './database-pool.mjs';
@@ -11,6 +13,7 @@ import {loadResourceConfig,loadHttpSecurityConfig} from './config.mjs';
 const origin=process.env.APP_ORIGIN||'http://localhost:3000';
 const adminHash=process.env.ADMIN_HASH;
 if(!adminHash||!process.env.DATABASE_URL)throw new Error('Не заданы DATABASE_URL и ADMIN_HASH. Запустите через Docker Compose.');
+const bitrixConfig=loadBitrixConfig();
 const resources=loadResourceConfig();
 const databaseConfig=loadDatabaseConfig();
 const db=createDatabasePool({connectionString:process.env.DATABASE_URL,max:resources.pgPoolMax,config:databaseConfig});
@@ -24,7 +27,7 @@ const exports=new ExportCache(db,engine.workbook,{bytes:resources.exportCacheByt
 await exports.initialize();
 await dashboards.initialize();dashboards.start();
 const diagnostics=()=>({resources,database:{...databaseConfig,...db.diagnostics()},memory:process.memoryUsage(),uptimeSeconds:Math.round(process.uptime()),queue:{waiting:engine.queue.length,active:engine.workers.filter(slot=>slot.job).length,workers:engine.workers.length},exports:exports.stats()});
-const server=createApp({db,dashboards,csv,settings,origin,adminHash,exportWorkbook:(...args)=>exports.get(...args),diagnostics,security:loadHttpSecurityConfig()});
+const server=createApp({db,bitrix:new BitrixService(db,bitrixConfig),dashboards,csv,settings,origin,adminHash,exportWorkbook:(...args)=>exports.get(...args),diagnostics,security:loadHttpSecurityConfig()});
 let cleanupPending;
 const cleanup=setInterval(()=>{cleanupPending=exports.cleanup().catch(error=>console.error('Кэш Excel:',error.message));},3600000).unref();
 server.listen(3000,'0.0.0.0',()=>console.log('Смена: '+origin));

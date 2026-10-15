@@ -14,6 +14,11 @@ services:
       DATABASE_URL: postgresql://smena:${DB_PASSWORD:?Run setup first}@db:5432/smena
       ADMIN_HASH: ${ADMIN_HASH:?Run setup first}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      BITRIX_ENABLED: ${BITRIX_ENABLED:-false}
+      BITRIX_PORTAL: ${BITRIX_PORTAL:-}
+      BITRIX_CLIENT_ID: ${BITRIX_CLIENT_ID:-}
+      BITRIX_CLIENT_SECRET: ${BITRIX_CLIENT_SECRET:-}
+      BITRIX_ADMIN_IDS: ${BITRIX_ADMIN_IDS:-}
       NODE_ENV: production
       ENGINE_WORKERS: ${ENGINE_WORKERS:-2}
       ENGINE_QUEUE_CAPACITY: ${ENGINE_QUEUE_CAPACITY:-32}

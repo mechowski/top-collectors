@@ -7,6 +7,8 @@ export const runtimePermissions=Object.freeze({
   snapshots:['SELECT','INSERT','UPDATE'],
   arrivals:['SELECT','INSERT','UPDATE','DELETE'],
   sessions:['SELECT','INSERT','UPDATE','DELETE'],
+  bitrix_installations:['SELECT','INSERT','UPDATE'],
+  bitrix_sessions:['SELECT','INSERT','DELETE'],
   calculation_versions:['SELECT','INSERT'],
   daily_totals:['SELECT','INSERT','UPDATE'],
   period_results:['SELECT','INSERT','UPDATE'],

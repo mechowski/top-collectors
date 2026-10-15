@@ -3,9 +3,15 @@ let serverAdmin=false;
 state.serverBootstrapStatus='loading';
 let bootstrapJob=null,bootstrapError='';
 const localStaleSheets=new Set();
-async function localApi(path,options={}){const response=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});const data=await response.json();if(!response.ok){const error=new Error(data.error||'Ошибка сервера');error.status=response.status;throw error;}return data;}
+const localRequest=(path,options)=>window.ButyBitrix?window.ButyBitrix.request(path,options):fetch(path,options);
+async function localApi(path,options={}){const response=await localRequest(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});const data=await response.json();if(!response.ok){const error=new Error(data.error||'Ошибка сервера');error.status=response.status;throw error;}return data;}
 $('refreshSec').innerHTML='<option value="60">60 секунд</option><option value="120">2 минуты</option><option value="300">5 минут</option>';
 $('adminLoginHint').textContent='Введите пароль администратора, заданный при настройке сервера.';
+if(window.ButyBitrix){
+ $('adminLoginHint').textContent='Вы вошли через Битрикс24. Изменять настройки могут только назначенные администраторы приложения.';
+ $('adminPassword').closest('.field').hidden=true;$('loginBtn').hidden=true;
+ $('logoutBtn').textContent='Завершить сеанс приложения';
+}
 $('settingsStorageHint').textContent='Обновление не чаще раза в минуту · Настройки сохраняются на сервере';
 function applyServerConfig(config){
  state.config={...DEFAULT_CONFIG,...config,refreshSec:Math.max(60,Number(config?.refreshSec)||60)};
@@ -32,13 +38,13 @@ fetchCarrierPendingPage=async(carrier,offset=0)=>{
  try{return await localApi('/api/shipments/pending?'+new URLSearchParams({carrier,offset:String(offset)}));}
  catch(error){if(error.status===401){serverAdmin=false;renderCarriers();}throw error;}
 };
-fetchCsv=async(url,sheet,query='',options={})=>{const response=await fetch('/api/csv?'+new URLSearchParams({url,sheet,query,year:String(options.year??selectedPeriod.anchor.getFullYear())}));if(!response.ok){const data=await response.json();const error=new Error(data.error);error.status=response.status;throw error;}const key=JSON.stringify([url,sheet]);if(response.headers.get('X-Smena-Stale'))localStaleSheets.add(key);else localStaleSheets.delete(key);return response.text();};
+fetchCsv=async(url,sheet,query='',options={})=>{const response=await localRequest('/api/csv?'+new URLSearchParams({url,sheet,query,year:String(options.year??selectedPeriod.anchor.getFullYear())}));if(!response.ok){const data=await response.json();const error=new Error(data.error);error.status=response.status;throw error;}const key=JSON.stringify([url,sheet]);if(response.headers.get('X-Smena-Stale'))localStaleSheets.add(key);else localStaleSheets.delete(key);return response.text();};
 const localFetchSheet=fetchSheet,localFetchWholesale=fetchWholesaleSheet;
 fetchSheet=async(name,options)=>{const result=await localFetchSheet(name,options);return localStaleSheets.has(JSON.stringify([state.config.sheetUrl,name]))?{...result,stale:true}:result;};
 fetchWholesaleSheet=async(options={})=>{const result=await localFetchWholesale(options);const name=options.name||selectedWholesaleName();return localStaleSheets.has(JSON.stringify([state.config.wholesaleSheetUrl,name]))?{...result,stale:true}:result;};
 loadConfig=()=>syncConfigInputs();
-login=async()=>{try{await localApi('/api/login',{method:'POST',body:JSON.stringify({password:$('adminPassword').value})});serverAdmin=true;$('adminPassword').value='';showSettings();updateWeightButtonVisibility();renderCarriers();refreshServerStatus(true);}catch(error){$('loginError').textContent=error.message;$('loginError').style.display='block';}};
-logout=async()=>{try{await localApi('/api/logout',{method:'POST'});serverAdmin=false;closeAdmin();closeWeight();updateWeightButtonVisibility();renderCarriers();}catch(error){alert(error.message);}};
+login=async()=>{if(window.ButyBitrix)return;try{await localApi('/api/login',{method:'POST',body:JSON.stringify({password:$('adminPassword').value})});serverAdmin=true;$('adminPassword').value='';showSettings();updateWeightButtonVisibility();renderCarriers();refreshServerStatus(true);}catch(error){$('loginError').textContent=error.message;$('loginError').style.display='block';}};
+logout=async()=>{try{await localApi('/api/logout',{method:'POST'});window.ButyBitrix?.close();serverAdmin=false;closeAdmin();closeWeight();updateWeightButtonVisibility();renderCarriers();}catch(error){alert(error.message);}};
 $('loginBtn').onclick=login;$('logoutBtn').onclick=logout;
 const browserSaveConfig=saveConfig;
 saveConfig=async()=>{
@@ -132,8 +138,10 @@ function refreshServerStatus(force=false){
  if(!isAdmin())return Promise.resolve();if(serverStatusJob)return serverStatusJob;if(!force&&Date.now()-serverStatusAt<60000)return Promise.resolve();
  serverStatusJob=localApi('/api/sync/status').then(status=>{serverStatusAt=Date.now();$('serverSyncStatus').textContent=status.errors?.length?status.errors.join(' '):status.finishedAt?'Последнее обновление: '+new Date(status.finishedAt).toLocaleString('ru-RU'):'Ожидание синхронизации';}).catch(()=>{}).finally(()=>{serverStatusJob=null;});return serverStatusJob;
 }
+document.addEventListener('bitrix-session-error',event=>{serverAdmin=false;closeAdmin();closeWeight();updateWeightButtonVisibility();renderCarriers();bootstrapError=event.detail;renderLocalError();});
+document.addEventListener('bitrix-session-renewed',event=>{serverAdmin=event.detail.admin;bootstrapError='';updateWeightButtonVisibility();renderCarriers();renderLocalError();});
 document.addEventListener('DOMContentLoaded',()=>{
- const button=$('downloadStats');button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{const params=new URLSearchParams({live:String(selectedPeriod.live),anchor:sheetName(selectedPeriod.anchor),type:activePeriodType(),scope:$('exportScope').value,category:document.body.dataset.category});const response=await fetch('/api/export?'+params);if(!response.ok)throw new Error((await response.json()).error);const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Статистика_'+sheetName(selectedPeriod.anchor)+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('exportNotice').hidden=false;$('exportNotice').textContent=error.message;}finally{button.disabled=false;}};
+ const button=$('downloadStats');button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{const params=new URLSearchParams({live:String(selectedPeriod.live),anchor:sheetName(selectedPeriod.anchor),type:activePeriodType(),scope:$('exportScope').value,category:document.body.dataset.category});const response=await localRequest('/api/export?'+params);if(!response.ok)throw new Error((await response.json()).error);const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Статистика_'+sheetName(selectedPeriod.anchor)+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('exportNotice').hidden=false;$('exportNotice').textContent=error.message;}finally{button.disabled=false;}};
  const section=document.createElement('section');section.className='admin-section';section.innerHTML='<h3>Сервер</h3><p id="serverSyncStatus" class="hint"></p><button type="button" class="secondary" id="serverResync">Перечитать выбранный период</button><p class="hint">Обновляет данные выбранного периода. Итоги закрытых месяцев и их веса остаются зафиксированы.</p>';$('settingsView').append(section);
  $('serverResync').onclick=async()=>{const button=$('serverResync');button.disabled=true;try{await localApi('/api/sync',{method:'POST',body:JSON.stringify({live:selectedPeriod.live,anchor:sheetName(selectedPeriod.anchor),type:activePeriodType()})});dashboardTag='';await loadAll();await refreshServerStatus(true);$('serverSyncStatus').textContent='Период обновлён.';}catch(error){$('serverSyncStatus').textContent=error.message;}finally{button.disabled=false;}};
  $('adminOpen').addEventListener('click',()=>{refreshServerStatus();});

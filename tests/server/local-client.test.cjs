@@ -1,9 +1,10 @@
+const bitrixStorageBlocked=process.argv.includes('--bitrix-storage-blocked');
 const {parseHTML}=require('linkedom');const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');const root=require('node:path').resolve(__dirname,'../..')+'/';
 const clock=require('../fixtures/clock.cjs').createClock();
 globalThis.Date=clock.Date;
 const {window}=parseHTML(fs.readFileSync(root+'public/index.html','utf8'));const elements=window.document;const el=id=>elements.getElementById(id);
 Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get(){return [...this.options].find(o=>o.hasAttribute('selected'))?.getAttribute('value')??this.options[0]?.getAttribute('value')??''},set(value){for(const o of this.options)o.toggleAttribute('selected',o.getAttribute('value')===String(value))}});
-const store=()=>{const data=new Map();return{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)}};
+const store=()=>{if(bitrixStorageBlocked)return {getItem(){throw Error('Storage blocked');},setItem(){throw Error('Storage blocked');},removeItem(){throw Error('Storage blocked');}};const data=new Map();return{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)}};
 let payload,hidden=false,arrivalGate,arrivalFailure=false,arrivalRows=[];
 const calls=[],timers=new Map();let nextTimer=0,searchScans=0,tableScans=0;
 const TestDate=clock.Date;
@@ -14,6 +15,7 @@ const ctx=vm.createContext({document:elements,window,location:{hash:'#collectors
  setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);},setInterval:()=>1,clearInterval(){},alert:message=>{throw Error(message)},
  fetch:async(path,options={})=>{
   calls.push(path);
+  if(bitrixStorageBlocked&&path==='/api/settings'){Object.assign(payload.settings,JSON.parse(options.body));return {ok:true,json:async()=>({ok:true})};}
   if(path==='/api/bootstrap')return {ok:true,json:async()=>({...payload.settings,admin:true})};
   if(path==='/api/arrivals'){
    if(options.method==='PUT'){const body=JSON.parse(options.body);arrivalRows=body.arrived?[{carrier:body.carrier,day:body.day,arrived:new TestDate().toISOString()}]:[];return {ok:true,json:async()=>({ok:true})};}
@@ -25,6 +27,7 @@ const ctx=vm.createContext({document:elements,window,location:{hash:'#collectors
   throw Error('Unexpected request '+path);
  }
 });
+if(bitrixStorageBlocked){elements.body.setAttribute('data-bitrix-frame','true');window.ButyBitrix={request:ctx.fetch,close(){},user:{id:'7',name:'Тестовый',admin:true}};}
 const run=code=>vm.runInContext(code,ctx);const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve()};
 (async()=>{const {calculate,requestSelection}=await import(root+'server/services/engine.mjs');const settings={config:{sheetUrl:'im',nameCol:'0',statusCol:'1',grindCol:'2'},weights:{}};payload=await calculate(settings,requestSelection({live:true}),async()=>({body:'ФИО Сборщика,Статус,Помол,Раздел,Доставка,Код\nАнна,Собран,,Кофе,яндекс,1'}));Object.assign(payload,{settings,updatedAt:Date.now(),etag:'fixture'});
 for(const file of ['theme.js','date-utils.js','calculations.js','sheets.js','cache.js','weight.js','carriers.js','app.js','people-overall.js','sanitize-stats.js','local-client.js','portal.js','history.js','export.js']){let source=fs.readFileSync(root+'public/js/'+file,'utf8');if(file==='app.js')source=source.replace(/loadConfig\(\);\s*loadWeightSettings\(\);\s*updateWeightButtonVisibility\(\);\s*renderCachedDashboard\(loadDashboardData\(\)\);\s*startTimer\(\);\s*loadAll\(\);\s*$/,'');run(source);}elements.dispatchEvent(new window.Event('DOMContentLoaded'));await flush();
@@ -65,5 +68,10 @@ arrivalGate.resolve();await flush();assert(run('state.lastError').includes('arri
 const failedCalls=calls.filter(path=>path==='/api/arrivals').length;await run('loadAll()');assert.equal(calls.filter(path=>path==='/api/arrivals').length,failedCalls);assert(run('state.lastError').includes('arrival offline'),'an unchanged dashboard cannot clear arrival warnings');
 clock.now+=61000;arrivalFailure=false;arrivalGate=null;arrivalRows=[{day:run('carrierToday()'),carrier:'yandex',arrived:new TestDate().toISOString()}];await run('loadAll()');await flush();assert.equal(run('state.lastError'),'');assert(el('carrierCards').textContent.includes('Отменить отметку'));
 await el('carrierCards').querySelector('.carrier-arrival').onclick();await flush();assert.equal(arrivalRows.length,0);assert(el('carrierCards').textContent.includes('Машина приехала'),'a write immediately refreshes arrival state even inside the cache TTL');
+if(bitrixStorageBlocked){
+ el('sheetUrl').value='https://docs.google.com/spreadsheets/d/fixture-im/edit';el('wholesaleSheetUrl').value='https://docs.google.com/spreadsheets/d/fixture-waybill/edit';
+ await run('saveConfig()');await flush();assert(calls.includes('/api/settings'));assert(el('configInfo').textContent.includes('Настройки сохранены'));
+ await run('saveWeightColumn(3);saveWeightSettings();weightSave');assert.equal(payload.settings.weights.columnIndex,3);
+}
 console.log('PASS: local ratings/detail, 100 unchanged refreshes without row scans or card replacement, cached auxiliary requests, 60-second polling, visibility/routes, independent arrival failure/recovery and immediate writes');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -117,7 +117,7 @@ function saveConfig() {
   }
 
   state.wholesaleSheetCache = null;
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
+  if(!document.body?.hasAttribute?.('data-bitrix-frame'))localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
 
   if (
     previousConfig.sheetUrl !== state.config.sheetUrl ||
