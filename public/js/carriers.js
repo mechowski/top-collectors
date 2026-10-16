@@ -161,16 +161,26 @@ function updateWholesaleProgress(parts,target){
       const headers=part.sheet.headers,si=headers.findIndex(h=>carrierHeader(h)==='статус');
       if(si<0)continue;statusFound=true;
       const columns=resolveWholesaleColumns(headers),code=headers.findIndex(h=>/^(код|номер заказа|заказ|№ заказа|номер)$/.test(carrierHeader(h)));
+      const clientColumns=wholesaleClientColumns(headers,columns,si,code);
       let date=null;const progress=[];
       for(let i=0;i<part.sheet.rows.length;i++){
-        const row=part.sheet.rows[i],marker=parseDateMarker(row[columns.nameIndex])||(parseQty(row[columns.qtyIndex])<=0?row.map(parseDateMarker).find(Boolean):null);
-        if(marker){date=marker;continue;}if(!date||sheetName(date)!==sheetName(target))continue;
+        const row=part.sheet.rows[i],quantity=parseQty(row[columns.qtyIndex]);
+        const rawId=code>=0?wholesaleProgressValue(row[code]):'';
+        const id=rawId&&!parseDateMarker(rawId)&&carrierHeader(rawId)!==carrierHeader(headers[code])?rawId:'';
+        const hasClient=clientColumns.some(index=>wholesaleClientValue(row[index],headers[index]));
+        const employee=wholesaleProgressValue(row[columns.nameIndex]),status=carrierHeader(row[si]);
+        const hasEmployee=employee&&!parseDateMarker(employee)&&carrierHeader(employee)!==carrierHeader(headers[columns.nameIndex]);
+        const hasStatus=status&&status!==carrierHeader(headers[si]);
+        // A date inside an order is not a new day divider, even before quantity
+        // or the collector has been entered.
+        const marker=!id&&!hasClient&&!hasStatus&&!hasEmployee&&quantity<=0?row.map(parseDateMarker).find(Boolean):null;
+        const nameMarker=!id&&!hasClient&&!hasStatus?parseDateMarker(row[columns.nameIndex]):null;
+        if(marker||nameMarker){date=marker||nameMarker;continue;}if(!date||sheetName(date)!==sheetName(target))continue;
         if(isFbsType(row[columns.typeIndex]))continue;
-        const id=code>=0?String(row[code]??'').trim():'';
-        if(id&&carrierHeader(id)===carrierHeader(headers[code]))continue;
-        // An unassigned order still belongs to today's shipment. Empty rows do not.
-        if(!id&&parseQty(row[columns.qtyIndex])<=0)continue;
-        progress.push({date:new Date(date),key:id||'row:'+i,assembled:carrierHeader(row[si])==='собран'});
+        // Client-only orders already belong to the shipment. Assembly fields
+        // affect readiness, not whether an order exists. FBS stays separate.
+        if(!id&&quantity<=0&&!hasClient)continue;
+        progress.push({date:new Date(date),key:id?'id:'+id:'row:'+i,assembled:status==='собран'});
       }
       parsed.push({name:part.name,progress});
     }
@@ -180,6 +190,31 @@ function updateWholesaleProgress(parts,target){
     const total=orders.size,assembled=[...orders.values()].filter(Boolean).length;
     wholesaleProgressState.stats={total,assembled,percent:total?Math.round(100*assembled/total):0,target:sheetName(target)};wholesaleProgressState.error='';
   }catch(error){wholesaleProgressState.error=error.message;}renderWholesaleProgress();
+}
+function wholesaleProgressValue(value){
+  const text=String(value??'').trim(),key=carrierHeader(text);
+  if(!key||/^[-—–]+$/.test(key)||/^(нет данных|н\/д|n\/a|null)$/.test(key))return '';
+  if(/^#(?:ref!|n\/a|value!|div\/0!|name\?|num!|null!|error!|spill!|calc!|ссылка!|знач!|дел\/0!|имя\?|число!|н\/д|пусто!|ошибка!)$/.test(key))return '';
+  return text;
+}
+function wholesaleClientColumns(headers,columns,statusIndex,codeIndex){
+  const used=new Set([columns.nameIndex,columns.qtyIndex,columns.typeIndex,statusIndex,codeIndex]);
+  const indices=headers.map((header,index)=>{
+    const key=carrierHeader(header);
+    return /(?:^|[\s(/])(?:клиент|получател|грузополучател|покупател|заказчик|контрагент)/.test(key)||/^(?:наименование|название|самовывоз)$/.test(key)?index:-1;
+  });
+  // The existing waybill has delivery clients in B and pickup clients in E.
+  // Retain that layout when those two headers are blank or unconventional.
+  if(columns.typeIndex===3&&statusIndex===5&&columns.nameIndex===6&&[7,8].includes(columns.qtyIndex))indices.push(1,4);
+  return [...new Set(indices)].filter(index=>index>=0&&index<headers.length&&!used.has(index));
+}
+function wholesaleClientValue(value,header){
+  const text=wholesaleProgressValue(value),key=carrierHeader(text);
+  if(!text||!/[\p{L}]/u.test(text)||key===carrierHeader(header))return false;
+  if(/^(?:клиент|получатель|грузополучатель|покупатель|заказчик|контрагент|наименование|название|самовывоз|итого|всего)$/.test(key))return false;
+  if(/^заявка\s+на\s+поставку(?:\s|[№:#-]|$)/.test(key))return false;
+  if(/^(?:время\s+отгрузки|дата\s+и\s+время\s+отгрузки)(?:\s|[,:(—-]|$)/.test(key))return false;
+  return !/^(?:склад|адрес(?:\s+склада)?|время|дата\s+и\s+время|комментарий|примечание|контакты?|телефон)\s*[:—-]/.test(key);
 }
 function renderWholesaleProgress(){
   if(typeof document==='undefined'||!document.getElementById)return;
