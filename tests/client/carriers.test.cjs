@@ -37,4 +37,23 @@ run(`var overlap={name:'Путевой лист Сентябрь',sheet:{headers
 assert.equal(run('wholesaleProgressState.stats.total'),7,'the physical month owns duplicated dates');
 run(`shipment.sheet.headers=['ФИО','Кол-во шт в заказе','Статус','Тип'];shipment.sheet.rows=[['08.10.2026','','',''],['',5,'','Опт'],['',5,'Собран','Опт'],['','','','']];updateWholesaleProgress([shipment],target);`);
 assert.equal(run('wholesaleProgressState.stats.total'),2);assert.equal(run('wholesaleProgressState.stats.assembled'),1);
+run(`shipment.sheet.headers=['ФИО','Кол-во шт в заказе','Статус','Тип','Код','Клиент','Грузополучатель'];
+ shipment.sheet.rows=[['08.10.2026','','','','','',''],
+ ['',0,'','Опт','','ИП Первый','09.10.2026'],
+ ['',null,'','Опт','#REF!','','ИП Второй'],
+ ['',0,'','Опт','#REF!','ИП Первый',''],
+ ['',8,'Собран','ОЗОН ФБС','','ФБС клиент',''],
+ ['','','','ВБ ФБС','','ФБС клиент',''],
+ ['','','','ЯНДЕКС ФБС','','ФБС клиент',''],
+ ['','','','','','Заявка на поставку № 1 — ВАЖНО ДЛЯ ВОДИТЕЛЯ',''],
+ ['','','','','','Время отгрузки, план: 08.10.2026, 13:00',''],
+ ['','','','','','Итого',''],shipment.sheet.headers];
+ updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),3,'client-only orders, including repeated clients and formula-error IDs, count before assembly; FBS and notes do not');
+assert.equal(run('wholesaleProgressState.stats.assembled'),0);assert.equal(run('wholesaleProgressState.stats.percent'),0);
+run(`shipment.sheet.rows[1][0]='Анна';shipment.sheet.rows[1][1]=10;shipment.sheet.rows[1][2]='Собран';updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),3,'filling an existing order does not change the shipment denominator');
+assert.equal(run('wholesaleProgressState.stats.assembled'),1);assert.equal(run('wholesaleProgressState.stats.percent'),33);
+run(`shipment.sheet.rows[2][2]='Собран';shipment.sheet.rows[3][2]='Собран';updateWholesaleProgress([shipment],target);`);
+assert.equal(run('wholesaleProgressState.stats.total'),3);assert.equal(run('wholesaleProgressState.stats.percent'),100);
 console.log('PASS: carriers and wholesale progress, unassigned orders, empty statuses, empty rows, optional IDs, duplicate partial assembly, FBS exclusion, date and month ownership.');
