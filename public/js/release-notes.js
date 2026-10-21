@@ -1,6 +1,13 @@
 (() => {
   // Only user-approved posts belong here; newest first. This is the site version.
   const releases = [{
+    version: '0.2',
+    date: '2026-10-21',
+    title: 'Удобнее следить за обновлениями',
+    changes: [
+      {title: 'Список патчей открывается плавно', text: 'Изменившиеся показатели ненадолго подсвечиваются. Заголовки таблиц остаются видимыми при прокрутке.'}
+    ]
+  }, {
     version: '0.1',
     date: '2026-10-21',
     title: 'Начинаем историю обновлений',
@@ -55,7 +62,8 @@
   document.addEventListener('click', event => {
     if (root.open && !root.contains(event.target)) close();
   });
-  root.addEventListener('focusout', () => {
+  root.addEventListener('focusout', event => {
+    if (root.contains(event.relatedTarget)) return;
     queueMicrotask(() => {
       if (root.open && !root.contains(document.activeElement)) close();
     });

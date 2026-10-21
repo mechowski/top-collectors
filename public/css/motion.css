@@ -73,3 +73,14 @@ button, .nav-link, .overall-card {
   }
 }
 :root[data-input='keyboard'] .toast { transition: none !important; }
+
+.release-notes-panel { transform-origin: top left; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-input='keyboard']) .release-chevron { transition: transform 180ms var(--motion-ease); }
+}
+/* The highlight paints a small overlay; only its opacity is animated. */
+.metric-feedback-target { position: relative; isolation: isolate; }
+.metric-feedback-target::after { content: ''; position: absolute; inset: -2px; z-index: -1; pointer-events: none; border-radius: 5px; background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); opacity: 0; transition: opacity 180ms var(--motion-ease); }
+.metric-feedback-target.metric-updated::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .metric-feedback-target::after { transition: none; } }
+:root[data-input='keyboard'] .metric-feedback-target::after { transition: none; }

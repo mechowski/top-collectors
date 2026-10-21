@@ -569,3 +569,8 @@ input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--da
   .site-header-tools { grid-column: 2; grid-row: 1; }
   .data-accuracy-notice { grid-column: 1 / -1; grid-row: 2; width: auto; }
 }
+
+/* A bounded table viewport preserves both horizontal alignment and sticky labels. */
+.people-overall-stats .overall-card, .boards .leaderboard { max-height: min(680px, 65dvh); overflow: auto; scrollbar-gutter: stable; }
+.people-overall-stats .people-overall-head, .boards .table-head, .boards .wholesale-table-head { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--line); }
+.people-overall-stats .overall-card:focus-visible, .boards .leaderboard:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
