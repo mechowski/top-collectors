@@ -34,6 +34,8 @@
   --danger-soft: #fceef0;
   --danger-line: #e6b7bf;
   --warning: #965509;
+  --warning-soft: #fff7e9;
+  --warning-line: #ead5ad;
   --shadow: 0 1px 2px #1b253b05, 0 3px 8px #1b253b03;
   --popover-shadow: 0 2px 4px #162c4d0d, 0 16px 40px #162c4d1f;
   --radius: 16px;
@@ -54,6 +56,8 @@
   --danger-soft: #382633;
   --danger-line: #855260;
   --warning: #f9ca83;
+  --warning-soft: #332c20;
+  --warning-line: #69543a;
   --shadow: 0 1px 2px #00000014, 0 3px 8px #0000000a;
   --popover-shadow: 0 2px 4px #00000026, 0 16px 40px #00000040;
 }
@@ -543,3 +547,25 @@ input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--da
   .release-entry-meta time { display: block; }
 }
 @media (max-width: 360px) { .release-notes-panel { width: calc(100vw - 32px); padding: 16px; } }
+
+/* Keep the preliminary-data notice visible beside the release badge. */
+.site-version-notices { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.site-header-tools { display: flex; align-items: center; gap: 16px; flex: none; }
+.data-accuracy-notice { display: flex; align-items: flex-start; gap: 9px; width: 310px; min-width: 0; padding: 10px 12px; border: 1px solid var(--warning-line); border-radius: 12px; background: var(--warning-soft); color: var(--ink); text-align: left; overflow-wrap: anywhere; }
+.data-accuracy-icon { width: 18px; height: 18px; flex: none; margin-top: 1px; fill: none; stroke: var(--warning); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.data-accuracy-notice strong { display: block; color: var(--warning); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.data-accuracy-notice p { margin: 3px 0 0; font-size: 11px; line-height: 1.6; }
+.site-version-notices .release-notes-panel { left: 0; right: auto; }
+@media (max-width: 1480px) { .site-purpose { display: none; } }
+@media (max-width: 1240px) {
+  .site-header { flex-wrap: wrap; }
+  .site-header-actions { width: 100%; justify-content: space-between; }
+}
+@media (max-width: 1000px) { .site-header-tools #portalDate { display: none; } }
+@media (max-width: 600px) {
+  .site-header-actions { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; gap: 10px 12px; }
+  .site-version-notices { display: contents; }
+  .site-version-notices .release-notes { grid-column: 1; grid-row: 1; }
+  .site-header-tools { grid-column: 2; grid-row: 1; }
+  .data-accuracy-notice { grid-column: 1 / -1; grid-row: 2; width: auto; }
+}
