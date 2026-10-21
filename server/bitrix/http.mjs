@@ -24,7 +24,8 @@ export async function launchInput(req,url){
 export async function bitrixEntry(req,res,url,{bitrix,assets}){
  const portal=bitrix?.enabled?bitrix.config.portal:undefined;
  try{
-  if(!bitrix?.enabled)return bitrixPage(res,{status:503,message:'Интеграция с Битрикс24 пока не настроена. Обычный сайт продолжает работать.'});
+  if(!['GET','POST'].includes(req.method))throw Object.assign(Error('Метод не поддерживается'),{status:405});
+  if(!bitrix?.enabled)return bitrixPage(res,{message:'Страница приложения подготовлена. Ожидается настройка подключения к Битрикс24. Обычный сайт продолжает работать.'});
   if(req.method==='GET')return bitrixPage(res,{message:'Откройте «Бутылочницу» из списка приложений вашего Битрикс24.',portal});
   if(req.method!=='POST')throw Object.assign(Error('Метод не поддерживается'),{status:405});
   if(req.headers.origin&&req.headers.origin!==portal)throw Object.assign(Error('Этот источник открытия приложения не разрешён.'),{status:403});

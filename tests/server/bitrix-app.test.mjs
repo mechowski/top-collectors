@@ -75,7 +75,29 @@ try{
  assert.equal((await db.query('SELECT count(*)::int AS n FROM bitrix_sessions')).rows[0].n,0);
  await initializeDatabase(db);assert.deepEqual((await settings()).weights,{test:4},'idempotent migrations preserve settings');
  await new Promise(resolve=>{server.stop();server.close(resolve);});await server.drain();server=undefined;
- const disabled=createApp({db,origin,adminHash,settings,dashboards:{},csv:async()=>{throw Error('No source');}});server=disabled;server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
- assert.equal((await request('/bitrix/app')).status,503);assert.equal((await request('/api/health')).status,200);assert.equal((await request('/')).status,200);
+ const disabled=createApp({db,origin,adminHash,settings,dashboards:{requestRebuild(){}},csv:async()=>{throw Error('No source');}});server=disabled;server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
+ const beforeDisabled=networkCalls,disabledSettings=await settings();
+ const installationsBefore=(await db.query('SELECT count(*)::int AS n FROM bitrix_installations')).rows[0].n;
+ const sessionsBefore=(await db.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n;
+ for(const path of ['/bitrix/app','/bitrix/install']){
+  for(const method of ['GET','POST']){
+   const response=await request(path,{method,requestOrigin:config.portal}),page=await response.text();
+   assert.equal(response.status,200,'registration URLs remain available before keys arrive');
+   assert(page.includes('Ожидается настройка подключения'));
+   assert(!page.includes('bitrix-session'));assert(!page.includes('api.bitrix24.com'));assert(!page.includes('bitrix-install.js'));
+   assert.equal(response.headers.get('set-cookie'),null);assert.equal(response.headers.get('x-frame-options'),'DENY');
+  }
+  assert.equal((await request(path,{method:'PUT'})).status,405);
+ }
+ assert.equal(networkCalls,beforeDisabled,'disabled pages never contact the portal');
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM bitrix_installations')).rows[0].n,installationsBefore);
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n,sessionsBefore);
+ assert.equal((await request('/api/bitrix/session',{method:'POST',value:input('admin')})).status,503);
+ assert.equal((await request('/api/settings',{method:'PUT',value:{weights:{bad:1}}})).status,401);
+ const ordinaryLogin=await request('/api/login',{method:'POST',value:{password}});assert.equal(ordinaryLogin.status,200);
+ const ordinaryCookie=ordinaryLogin.headers.get('set-cookie').split(';')[0];
+ assert.equal((await request('/api/settings',{method:'PUT',cookie:ordinaryCookie,value:{weights:disabledSettings.weights}})).status,200);
+ assert.deepEqual(await settings(),disabledSettings,'disabled integration preserves normal login and settings saving');
+ assert.equal((await request('/api/health')).status,200);assert.equal((await request('/')).status,200);
 }finally{if(server){server.stop();await new Promise(resolve=>server.close(resolve));await server.drain();}await pg.close();}
 console.log('PASS: isolated Bitrix installation, provider verification, safe framing, employee roles, cookie isolation, settings persistence, renewal/revocation, expiry, disabled mode and preserved standalone login');
