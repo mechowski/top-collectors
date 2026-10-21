@@ -47,25 +47,73 @@
     entry.append(meta, title, changes);
     log.append(entry);
   }
-  const close = (restoreFocus = false) => {
-    root.open = false;
-    if (restoreFocus) trigger.focus();
+  const panel = root.querySelector('.release-notes-panel');
+  let closing;
+  root.dataset.expanded = String(root.open);
+  trigger.setAttribute('aria-expanded', String(root.open));
+  const finishClose = () => {
+    clearTimeout(closing);
+    closing = undefined;
+    if (root.dataset.expanded === 'false') root.open = false;
   };
-  root.querySelector('.release-notes-close').addEventListener('click', () => close(true));
+  const open = (instant = false) => {
+    clearTimeout(closing);
+    closing = undefined;
+    root.toggleAttribute('data-release-instant', instant);
+    // Keep the same surface during a reversal: CSS continues from its visible state.
+    if (!root.open) {
+      root.dataset.expanded = 'false';
+      root.open = true;
+      panel.getBoundingClientRect();
+    }
+    panel.inert = false;
+    panel.removeAttribute('aria-hidden');
+    root.dataset.expanded = 'true';
+    trigger.setAttribute('aria-expanded', 'true');
+  };
+  const close = (restoreFocus = false, instant = false) => {
+    if (!root.open) return;
+    if (root.dataset.expanded === 'false' && closing !== undefined) {
+      if (instant) finishClose();
+      if (restoreFocus) trigger.focus();
+      return;
+    }
+    root.toggleAttribute('data-release-instant', instant);
+    root.dataset.expanded = 'false';
+    trigger.setAttribute('aria-expanded', 'false');
+    panel.inert = true;
+    panel.setAttribute('aria-hidden', 'true');
+    if (restoreFocus) trigger.focus();
+    clearTimeout(closing);
+    const duration = typeof getComputedStyle === 'function'
+      ? parseFloat(getComputedStyle(panel).transitionDuration) * 1000 : 0;
+    if (instant || !duration) finishClose();
+    else closing = setTimeout(finishClose, duration + 34);
+  };
+  trigger.addEventListener('click', event => {
+    event.preventDefault();
+    const instant = event.detail === 0;
+    if (root.dataset.expanded === 'true') close(false, instant);
+    else open(instant);
+  });
+  panel.addEventListener('transitionend', event => {
+    if (event.target === panel && event.propertyName === 'opacity' && root.dataset.expanded === 'false') finishClose();
+  });
+  root.querySelector('.release-notes-close').addEventListener('click', event => close(true, event.detail === 0));
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && root.open) {
       event.preventDefault();
       event.stopPropagation();
-      close(true);
+      close(true, true);
     }
   });
   document.addEventListener('click', event => {
-    if (root.open && !root.contains(event.target)) close();
+    if (root.open && !root.contains(event.target)) close(false, event.detail === 0);
   });
   root.addEventListener('focusout', event => {
     if (root.contains(event.relatedTarget)) return;
     queueMicrotask(() => {
-      if (root.open && !root.contains(document.activeElement)) close();
+      if (root.open && !root.contains(document.activeElement)) close(false, document.documentElement.dataset.input === 'keyboard');
     });
   });
 })();

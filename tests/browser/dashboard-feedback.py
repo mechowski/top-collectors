@@ -16,17 +16,6 @@ spec = importlib.util.spec_from_file_location('regression', ROOT / 'tests/browse
 regression = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(regression)
 
-OBSERVE = """(() => {
-  window.feedbackAnimations = [];
-  const original = Element.prototype.animate;
-  Element.prototype.animate = function(frames, options) {
-    const animation = original.call(this, frames, options);
-    if (this.matches('.release-notes-panel')) feedbackAnimations.push({frames, duration: options.duration, animation});
-    return animation;
-  };
-})()"""
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, default=pathlib.Path(tempfile.gettempdir()) / 'buty-dashboard-feedback')
@@ -53,7 +42,6 @@ def main():
                             label = f'{theme}-{width}-{motion}'
                             context = browser.new_context(viewport={'width': width, 'height': 900}, timezone_id='Europe/Moscow', reduced_motion=motion)
                             context.add_init_script("localStorage.setItem('smenaThemeV1'," + json.dumps(theme) + ')')
-                            context.add_init_script(OBSERVE)
                             errors = []
                             page = context.new_page()
                             page.on('pageerror', lambda error: errors.append(str(error)))
@@ -66,17 +54,38 @@ def main():
                                 check(label + ': no page overflow', page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
                                 check(label + ': first load is quiet', page.locator('.metric-updated').count(), 0)
                                 page.locator('#releaseNotes summary').click()
-                                page.wait_for_function('feedbackAnimations.length > 0')
-                                check(label + ': disclosure duration', page.evaluate('feedbackAnimations.at(-1).duration'), 120 if motion == 'reduce' else 180)
-                                check(label + ': reduced disclosure has no movement', page.evaluate("feedbackAnimations.at(-1).frames.every(f=>!f.transform)") if motion == 'reduce' else True)
-                                page.wait_for_function("feedbackAnimations.at(-1).animation.playState === 'finished'")
+                                panel = page.locator('.release-notes-panel')
+                                expected_duration = 0.12 if motion == 'reduce' else 0.22
+                                check(label + ': disclosure duration', panel.evaluate("el=>parseFloat(getComputedStyle(el).transitionDuration)"), expected_duration)
+                                check(label + ': opening actually animates', panel.evaluate('el=>el.getAnimations().length>0'))
+                                check(label + ': no text scaling', panel.evaluate("el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return m.a===1&&m.d===1}"))
+                                check(label + ': reduced disclosure has no movement', panel.evaluate("el=>getComputedStyle(el).transform==='none'") if motion == 'reduce' else True)
+                                page.wait_for_function("document.querySelector('.release-notes-panel').getAnimations().length===0")
                                 page.screenshot(path=str(args.output / (label + '-release.png')), full_page=True)
                                 page.locator('.release-notes-close').click()
+                                check(label + ': exit keeps surface visible', page.locator('#releaseNotes').evaluate("el=>el.open&&el.dataset.expanded==='false'"))
+                                check(label + ': fading content is inert', panel.evaluate("el=>el.inert&&el.getAttribute('aria-hidden')==='true'"))
                                 check(label + ': close restores focus', page.evaluate("document.activeElement === document.querySelector('#releaseNotes summary')"))
-                                before = page.evaluate('feedbackAnimations.length')
+                                # Reverse the exit without restarting from the initial transparent frame.
+                                reversal = page.evaluate("""() => {
+                                  const panel=document.querySelector('.release-notes-panel');
+                                  const root=document.querySelector('#releaseNotes');
+                                  for(const animation of panel.getAnimations()){const time=animation.currentTime;animation.pause();animation.currentTime=time;}
+                                  const before=Number(getComputedStyle(panel).opacity), wasOpen=root.open;
+                                  root.querySelector('summary').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+                                  const after=Number(getComputedStyle(panel).opacity);
+                                  return {before,after,wasOpen,expanded:root.dataset.expanded,instant:root.hasAttribute('data-release-instant'),duration:getComputedStyle(panel).transitionDuration,animations:panel.getAnimations().length};
+                                }""")
+                                report.setdefault('motionSamples', []).append({'label': label, **reversal})
+                                check(label + ': reversal preserves opacity', abs(reversal['after'] - reversal['before']) < 0.02)
+                                check(label + ': reversal restores access', panel.evaluate('el=>!el.inert&&!el.hasAttribute("aria-hidden")'))
+                                page.wait_for_function("document.querySelector('.release-notes-panel').getAnimations().length===0")
+                                page.clock.run_for(250)
+                                check(label + ': no stale close after reversal', page.locator('#releaseNotes').evaluate("el=>el.open&&el.dataset.expanded==='true'"))
+                                page.locator('.release-notes-close').click()
+                                page.wait_for_function("!document.querySelector('#releaseNotes').open")
                                 page.locator('#releaseNotes summary').press('Enter')
-                                page.wait_for_function("document.querySelector('#releaseNotes').open")
-                                check(label + ': keyboard opens instantly', page.evaluate('feedbackAnimations.length'), before)
+                                check(label + ': keyboard opens instantly', panel.evaluate("el=>el.getAnimations().length===0&&getComputedStyle(el).opacity==='1'"))
                                 page.keyboard.press('Escape')
                                 check(label + ': Escape closes', page.locator('#releaseNotes').evaluate('(el)=>!el.open'))
                                 page.locator('.rating-heading h2').click()
@@ -94,7 +103,15 @@ def main():
                                 highlighted = page.locator('#peopleOverallToday .people-overall-row').filter(has=page.locator('.people-overall-score.metric-updated'))
                                 check(label + ': changed employee', highlighted.first.get_attribute('data-person-name'), changed_name)
                                 check(label + ': unchanged scores stay quiet', page.locator('#peopleOverallToday .people-overall-score.metric-updated').count(), 1)
-                                check(label + ': reduced cue transition', page.locator('#peopleOverallToday .people-overall-score.metric-updated').evaluate("el=>getComputedStyle(el,'::after').transitionDuration"), '0s' if motion == 'reduce' else '0.18s')
+                                cue = page.locator('#peopleOverallToday .people-overall-score.metric-updated')
+                                check(label + ': reduced cue is static', cue.evaluate("el=>getComputedStyle(el,'::after').animationName"), 'none' if motion == 'reduce' else 'metric-feedback')
+                                check(label + ': cue has no outline', cue.evaluate("el=>getComputedStyle(el,'::after').boxShadow"), 'none')
+                                # A DOM replacement carries the pulse time rather than blinking again.
+                                page.clock.run_for(350)
+                                page.evaluate("const rows=document.querySelector('#peopleOverallToday');rows.replaceChildren(...[...rows.children].map(row=>row.cloneNode(true)));notifyDashboardUpdated(true)")
+                                page.wait_for_function("!!document.querySelector('#peopleOverallToday .people-overall-score.metric-updated')")
+                                check(label + ': cue survives redraw', cue.count(), 1)
+                                check(label + ': redraw continues pulse', cue.evaluate("el=>parseFloat(el.style.getPropertyValue('--metric-feedback-elapsed'))<=-350"))
                                 page.screenshot(path=str(args.output / (label + '-metrics.png')), full_page=True)
                                 page.clock.run_for(1500)
                                 check(label + ': cue expires', page.locator('.metric-updated').count(), 0)

@@ -9,7 +9,13 @@ let active = document.body;
 Object.defineProperty(document, 'activeElement', {get: () => active});
 for (const el of document.querySelectorAll('summary,button')) el.focus = () => { active = el; };
 const pending = [];
-vm.runInNewContext(source, {document, Intl, Date, queueMicrotask: fn => pending.push(fn)});
+const timers = new Map(); let nextTimer = 0, duration = '0s';
+vm.runInNewContext(source, {
+  document, Intl, Date, queueMicrotask: fn => pending.push(fn),
+  getComputedStyle: () => ({transitionDuration: duration}),
+  setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
+  clearTimeout(id) { timers.delete(id); }
+});
 const root = document.getElementById('releaseNotes');
 const trigger = root.querySelector('summary');
 const close = root.querySelector('.release-notes-close');
@@ -58,6 +64,43 @@ root.dispatchEvent(new window.Event('focusout'));
 theme.focus();
 pending.splice(0).forEach(fn => fn());
 assert.equal(root.open, false, 'Tab outside closes the disclosure');
+// Pointer exits retain the surface until its transition ends; a quick reversal
+// must cancel the stale close and keep the same panel, focus and accessibility.
+const panel = root.querySelector('.release-notes-panel');
+panel.getBoundingClientRect = () => ({width: 390, height: 400});
+const click = (element, detail = 1) => {
+  const event = new window.Event('click', {bubbles: true, cancelable: true});
+  event.detail = detail;
+  element.dispatchEvent(event);
+};
+duration = '0.15s';
+click(trigger);
+assert.equal(root.open, true);
+assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+click(close);
+assert.equal(root.open, true, 'native details stays visible during the exit');
+assert.equal(panel.inert, true, 'the fading panel cannot accept input or focus');
+assert.equal(panel.getAttribute('aria-hidden'), 'true');
+assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+assert.equal(active, trigger);
+const staleClose = [...timers.values()][0];
+click(trigger);
+assert.equal(root.dataset.expanded, 'true', 'a second click reverses the exit');
+assert.equal(panel.inert, false);
+assert.equal(timers.size, 0, 'reopening cancels the old closing timer');
+staleClose();
+assert.equal(root.open, true, 'a stale callback cannot close the reopened panel');
+click(trigger);
+const end = new window.Event('transitionend', {bubbles: true});
+end.propertyName = 'opacity';
+panel.dispatchEvent(end);
+assert.equal(root.open, false, 'the panel hides after its opacity exit');
+click(trigger, 0);
+assert.equal(root.open, true);
+assert(root.hasAttribute('data-release-instant'), 'keyboard activation has no transition');
+click(close, 0);
+assert.equal(root.open, false, 'keyboard close is immediate');
+assert.equal(timers.size, 0);
 const missing = parseHTML('<html><body></body></html>');
 assert.doesNotThrow(() => vm.runInNewContext(source, {document: missing.document}));
-console.log('PASS: one release version, readable history, Escape/close focus return, outside clicks, keyboard focus exit and pages without the widget');
+console.log('PASS: release version, focus/dismissal, interruptible pointer exit, inert hidden content, immediate keyboard controls and pages without the widget');

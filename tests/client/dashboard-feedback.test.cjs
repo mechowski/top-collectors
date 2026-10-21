@@ -10,8 +10,10 @@ target.innerHTML = row('Анна', 10) + row('Борис', 20);
 const state = {busy: false, config: {sheetUrl: 'fixture'}};
 const selected = {day: '05.10.2026'};
 const pending = [], timers = new Map(); let nextTimer = 0;
+let now = 0;
 vm.runInNewContext(fs.readFileSync('public/js/dashboard-feedback.js', 'utf8'), {
   window, document, state, isPeriodLoaded: () => true,
+  Date: {now: () => now},
   selectedRange: () => ({start: selected.day, end: selected.day}), sheetName: value => value,
   queueMicrotask: fn => pending.push(fn), MutationObserver: window.MutationObserver,
   setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); }
@@ -32,6 +34,12 @@ assert.equal(highlights().length, 0);
 score('Анна').textContent = '12'; notify(true);
 assert.deepEqual(highlights(), [score('Анна')], 'only the changed employee metric is highlighted');
 const timerCount = timers.size; notify(true); assert.equal(timers.size, timerCount, 'unchanged values never restart highlights');
+now = 400;
+target.innerHTML = row('Борис', 20) + row('Анна', 12); notify(true);
+assert.equal(highlights().length, 1, 'a render with the same values carries the active cue');
+assert(highlights()[0] === score('Анна'));
+assert.equal(score('Анна').style.getPropertyValue('--metric-feedback-elapsed'), '-400ms', 'replacement cells resume the pulse without starting from zero');
+assert.equal(timers.size, timerCount, 'a replacement preserves the original expiry');
 for (const fn of [...timers.values()]) fn(); timers.clear();
 assert.equal(highlights().length, 0, 'the cue expires');
 // Reordering by rank keeps identity tied to the employee, not row position.
@@ -59,4 +67,4 @@ gap.textContent = '+9'; notify(true);
 assert.equal(highlights().length, 1, 'signed ranking gaps are numeric metrics too');
 assert(highlights()[0] === gap);
 window.dispatchEvent(new window.Event('pagehide')); assert.equal(timers.size, 0);
-console.log('PASS: quiet first/unchanged loads, employee identity across reorder, short-lived real changes, source/day/view resets, loading guards, offscreen suppression and timer cleanup');
+console.log('PASS: quiet loads, real changes, continuous pulse across rerenders/reorder, source/day/view resets, offscreen suppression and timer cleanup');

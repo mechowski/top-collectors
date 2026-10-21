@@ -6,7 +6,6 @@
   document.addEventListener('keydown', () => {
     keyboard = true;
     root.dataset.input = 'keyboard';
-    cancelAll();
   }, true);
   document.addEventListener('pointerdown', () => {
     keyboard = false;
@@ -47,21 +46,6 @@
         : [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}];
       play(card, frames, reduced.matches ? 120 : 200);
     }).observe(modal, {attributes: true, attributeFilter: ['class']});
-  });
-
-  // Native details keeps its keyboard and dismissal behavior; only opening moves.
-  document.querySelectorAll('.release-notes').forEach(disclosure => {
-    const panel = disclosure.querySelector('.release-notes-panel');
-    let open = disclosure.open;
-    disclosure.addEventListener('toggle', () => {
-      const next = disclosure.open;
-      if (next === open) return;
-      open = next;
-      if (!open) { cancel(panel); return; }
-      play(panel, reduced.matches
-        ? [{opacity: 0}, {opacity: 1}]
-        : [{opacity: 0, transform: 'translateY(-4px) scale(0.97)'}, {opacity: 1, transform: 'none'}], reduced.matches ? 120 : 180);
-    });
   });
 
   // Keep the visible fill across a DOM refresh, so a second update can interrupt it.
